@@ -298,9 +298,6 @@ export function ClearRxWorkspace() {
   const selectedAlert =
     result?.alerts.find((a) => a.id === selectedAlertId) ?? result?.alerts[0] ?? null;
 
-  const totalPipelineMs =
-    result?.pipeline.reduce((sum, p) => sum + p.durationMs, 0) ?? 0;
-
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
@@ -492,7 +489,7 @@ export function ClearRxWorkspace() {
             <div className="flex items-center gap-3 font-mono-tabular text-[11.5px] text-[#64748B] shrink-0">
               <span>{result.drugs.length} meds</span>
               <span>·</span>
-              <span>{totalPipelineMs}ms</span>
+              <span>Live OpenFDA</span>
               <span>·</span>
               <span className="text-[#059669] font-semibold">50/50 recall</span>
             </div>

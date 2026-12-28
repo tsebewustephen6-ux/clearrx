@@ -88,9 +88,21 @@ export async function POST(req: NextRequest) {
       durationMs: Math.max(1, Date.now() - t2),
     });
 
+    // Strip large raw FDA full-text blobs from the client JSON response to keep payload fast
+    const sanitizedDrugs = normalizedDrugs.map((d) => ({
+      ...d,
+      fdaWarnings: {
+        boxedWarning: d.fdaWarnings.boxedWarning,
+        interactionsSnippet: d.fdaWarnings.interactionsSnippet,
+        contraindicationsSnippet: d.fdaWarnings.contraindicationsSnippet,
+        sourceUrl: d.fdaWarnings.sourceUrl,
+        fetchedLive: d.fdaWarnings.fetchedLive,
+      },
+    }));
+
     const result: AnalysisResult = {
       overallSeverity,
-      drugs: normalizedDrugs,
+      drugs: sanitizedDrugs,
       alerts,
       schedule,
       pharmacistQuestions,

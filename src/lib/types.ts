@@ -25,6 +25,8 @@ export interface NormalizedDrug {
     boxedWarning?: string;
     interactionsSnippet?: string;
     contraindicationsSnippet?: string;
+    fullInteractionsText?: string;
+    fullContraindicationsText?: string;
     sourceUrl?: string;
     fetchedLive: boolean;
   };

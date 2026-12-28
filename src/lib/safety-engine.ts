@@ -371,6 +371,42 @@ export function runDeterministicSafetyFloor(drugs: NormalizedDrug[]): {
           }
         }
       }
+
+      // 3. Tier 2 — Dynamic Live OpenFDA Cross-Label Interaction Scanner (Covers 1,000+ FDA drugs)
+      const pairAlreadyFlagged = alerts.some(
+        (a) =>
+          (a.drugIds[0] === drugA.id && a.drugIds[1] === drugB.id) ||
+          (a.drugIds[0] === drugB.id && a.drugIds[1] === drugA.id)
+      );
+
+      if (!pairAlreadyFlagged) {
+        const crossMatch = scanCrossLabelMention(drugA, drugB) ?? scanCrossLabelMention(drugB, drugA);
+        if (crossMatch) {
+          const key = `openfda-cross-${[drugA.id, drugB.id].sort().join("-")}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            overallSeverity = escalateSeverity(overallSeverity, crossMatch.severity);
+            alerts.push({
+              id: key,
+              severity: crossMatch.severity,
+              type: "INTERACTION",
+              drugIds: [drugA.id, drugB.id],
+              drugNames: [drugA.normalizedName, drugB.normalizedName],
+              sharedOrConflictingIngredients: [
+                crossMatch.sourceDrug.activeIngredients[0] ?? crossMatch.sourceDrug.rawName.toLowerCase(),
+                crossMatch.matchedIngredient,
+              ],
+              title: `Live OpenFDA Label Match: ${crossMatch.sourceDrug.normalizedName} + ${crossMatch.targetDrug.normalizedName}`,
+              plainExplanation: `The official FDA label for ${crossMatch.sourceDrug.normalizedName} explicitly flags an interaction or warning involving ${crossMatch.matchedIngredient}.`,
+              clinicalMechanism: crossMatch.sentence,
+              actionStep:
+                "Confirm this combination with your pharmacist or doctor before taking both together.",
+              fdaCitation: `Live OpenFDA ${crossMatch.section}: "${crossMatch.sentence}"`,
+              source: "OPENFDA_LABEL",
+            });
+          }
+        }
+      }
     }
   }
 
@@ -378,6 +414,73 @@ export function runDeterministicSafetyFloor(drugs: NormalizedDrug[]): {
   alerts.sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity]);
 
   return { overallSeverity, alerts };
+}
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function extractMatchingSentence(text: string, term: string): string | null {
+  const re = new RegExp(`\\b${escapeRegex(term)}\\b`, "i");
+  const match = re.exec(text);
+  if (!match) return null;
+  const idx = match.index;
+  const start = Math.max(0, text.lastIndexOf(".", idx) + 1);
+  const endDot = text.indexOf(".", idx + term.length);
+  const end = endDot === -1 ? Math.min(text.length, idx + 220) : Math.min(endDot + 1, start + 280);
+  return text.slice(start, end).trim();
+}
+
+function scanCrossLabelMention(
+  sourceDrug: NormalizedDrug,
+  targetDrug: NormalizedDrug
+): {
+  sourceDrug: NormalizedDrug;
+  targetDrug: NormalizedDrug;
+  matchedIngredient: string;
+  section: "Contraindications" | "Drug Interactions";
+  severity: Exclude<Severity, "SAFE">;
+  sentence: string;
+} | null {
+  const contraText = sourceDrug.fdaWarnings.fullContraindicationsText;
+  const interText = sourceDrug.fdaWarnings.fullInteractionsText;
+  if (!contraText && !interText) return null;
+
+  for (const ing of targetDrug.activeIngredients) {
+    if (!ing || ing.length < 4) continue;
+
+    if (contraText) {
+      const sentence = extractMatchingSentence(contraText, ing);
+      if (sentence) {
+        return {
+          sourceDrug,
+          targetDrug,
+          matchedIngredient: ing,
+          section: "Contraindications",
+          severity: "CRITICAL",
+          sentence,
+        };
+      }
+    }
+
+    if (interText) {
+      const sentence = extractMatchingSentence(interText, ing);
+      if (sentence) {
+        const isCritical = /\b(contraindicated|fatal|life-threatening|avoid concomitant|do not coadminister|boxed warning|severe bleeding|rhabdomyolysis)\b/i.test(
+          sentence
+        );
+        return {
+          sourceDrug,
+          targetDrug,
+          matchedIngredient: ing,
+          section: "Drug Interactions",
+          severity: isCritical ? "CRITICAL" : "CAUTION",
+          sentence,
+        };
+      }
+    }
+  }
+  return null;
 }
 
 export function build24HourSchedule(

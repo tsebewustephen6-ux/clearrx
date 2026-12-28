@@ -103,6 +103,44 @@ describe("ClearRx 50-Case Clinical Safety Floor Benchmark", () => {
     expect(calc?.slot).toBe("midday");
   });
 
+  it("Tier 2 Dynamic OpenFDA Cross-Label Scanner catches unlisted pairs from live FDA label text", () => {
+    const { overallSeverity, alerts } = runDeterministicSafetyFloor([
+      {
+        id: "dyn-1",
+        rawName: "Fluconazole",
+        normalizedName: "Fluconazole",
+        rxcui: "4450",
+        activeIngredients: ["fluconazole"],
+        drugClass: "Antifungal",
+        dose: "150 mg",
+        frequency: "Once daily",
+        plainFrequency: "Once a day",
+        isOtc: false,
+        fdaWarnings: {
+          fetchedLive: true,
+          fullInteractionsText:
+            "Concomitant administration of fluconazole with carbamazepine increases serum levels of carbamazepine and may cause toxicity.",
+        },
+      },
+      {
+        id: "dyn-2",
+        rawName: "Carbamazepine",
+        normalizedName: "Carbamazepine",
+        rxcui: "2002",
+        activeIngredients: ["carbamazepine"],
+        drugClass: "Anticonvulsant",
+        dose: "200 mg",
+        frequency: "Twice daily",
+        plainFrequency: "2 times a day",
+        isOtc: false,
+        fdaWarnings: { fetchedLive: true },
+      },
+    ]);
+    expect(overallSeverity).toBe("CAUTION");
+    expect(alerts[0]?.source).toBe("OPENFDA_LABEL");
+    expect(alerts[0]?.fdaCitation).toContain("carbamazepine");
+  });
+
   for (const tc of BENCHMARK_CASES) {
     it(`Case #${tc.id}: ${tc.name} -> ${tc.expectedMinSeverity}`, async () => {
       const normalized = await Promise.all(

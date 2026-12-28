@@ -66,9 +66,31 @@ export function ClearRxWorkspace() {
   // Quick Add / Voice / OCR inputs
   const [newDrugName, setNewDrugName] = useState("");
   const [newDrugDose, setNewDrugDose] = useState("");
+  const [suggestions, setSuggestions] = useState<{ name: string; strengths: string[] }[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  // Debounced Live NIH ClinicalTables RxTerms Autocomplete
+  useEffect(() => {
+    const q = newDrugName.trim();
+    if (q.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/drugs/search?q=${encodeURIComponent(q)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        setSuggestions(Array.isArray(data?.suggestions) ? data.suggestions : []);
+      } catch {
+        setSuggestions([]);
+      }
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [newDrugName]);
 
   const handleCopyCaregiverSummary = () => {
     if (!result || typeof navigator === "undefined" || !navigator.clipboard) return;
@@ -513,14 +535,51 @@ export function ClearRxWorkspace() {
             {/* Caregiver Quick Intake Bar (Manual + Voice Mic + On-Device OCR Photo Upload) */}
             <section className="clinical-card rounded-2xl p-4 sm:p-5 no-print">
               <form onSubmit={handleAddManual} className="flex flex-col md:flex-row gap-3">
-                <div className="flex-1 flex gap-2">
-                  <input
-                    type="text"
-                    value={newDrugName}
-                    onChange={(e) => setNewDrugName(e.target.value)}
-                    placeholder="Add any drug (e.g., Warfarin, Tylenol, NyQuil)..."
-                    className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
-                  />
+                <div className="flex-1 flex gap-2 relative">
+                  <div className="flex-1 relative">
+                    <input
+                      type="text"
+                      value={newDrugName}
+                      onFocus={() => setShowSuggestions(true)}
+                      onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
+                      onChange={(e) => {
+                        setNewDrugName(e.target.value);
+                        setShowSuggestions(true);
+                      }}
+                      placeholder="Search any real NIH drug (e.g., Warfarin, Fluconazole, Tylenol)..."
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                    />
+                    {showSuggestions && suggestions.length > 0 && (
+                      <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-xl bg-white border border-[#CBD5E1] shadow-lg overflow-hidden">
+                        <div className="px-3 py-1.5 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-[0.05em] text-[#64748B]">
+                          Live NIH ClinicalTables RxTerms Matches
+                        </div>
+                        {suggestions.map((s) => (
+                          <button
+                            key={s.name}
+                            type="button"
+                            onMouseDown={() => {
+                              setNewDrugName(s.name);
+                              if (s.strengths[0] && !newDrugDose) {
+                                setNewDrugDose(s.strengths[0]);
+                              }
+                              setShowSuggestions(false);
+                            }}
+                            className="w-full text-left px-3.5 py-2 hover:bg-[#EFF6FF] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                              {s.name}
+                            </span>
+                            {s.strengths[0] && (
+                              <span className="font-mono-tabular text-[11px] text-[#64748B] truncate max-w-[140px]">
+                                {s.strengths[0]}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={newDrugDose}

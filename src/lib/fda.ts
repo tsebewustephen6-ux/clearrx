@@ -473,6 +473,8 @@ async function lookupOpenFdaLabel(
   boxedWarning?: string;
   interactionsSnippet?: string;
   contraindicationsSnippet?: string;
+  fullInteractionsText?: string;
+  fullContraindicationsText?: string;
   sourceUrl?: string;
   fetchedLive: boolean;
 }> {
@@ -490,11 +492,16 @@ async function lookupOpenFdaLabel(
     const trim = (arr?: string[]) =>
       arr?.[0] ? arr[0].replace(/\s+/g, " ").trim().slice(0, 340) + (arr[0].length > 340 ? "…" : "") : undefined;
 
+    const fullText = (arr?: string[]) =>
+      arr?.length ? arr.join(" ").replace(/\s+/g, " ").trim().slice(0, 18000) : undefined;
+
     return {
       boxedWarning: trim(label.boxed_warning),
       interactionsSnippet: trim(label.drug_interactions),
       contraindicationsSnippet: trim(label.contraindications),
-      sourceUrl: `https://api.fda.gov/drug/label.json?search=openfda.generic_name:"${encodeURIComponent(cleanTerm)}"&limit=1`,
+      fullInteractionsText: fullText(label.drug_interactions),
+      fullContraindicationsText: fullText(label.contraindications),
+      sourceUrl: `https://api.fda.gov/drug/label.json?search=openfda.generic_name:${encodedTerm}&limit=1`,
       fetchedLive: true,
     };
   } catch {
@@ -529,6 +536,8 @@ export async function normalizeAndEnrichDrug(
         boxedWarning: fda.boxedWarning ?? known?.fdaFallbackWarning,
         interactionsSnippet: fda.interactionsSnippet ?? known?.fdaFallbackInteraction,
         contraindicationsSnippet: fda.contraindicationsSnippet,
+        fullInteractionsText: fda.fullInteractionsText,
+        fullContraindicationsText: fda.fullContraindicationsText,
         sourceUrl: fda.sourceUrl,
         fetchedLive: true,
       };

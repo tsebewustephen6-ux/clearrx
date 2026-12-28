@@ -282,7 +282,7 @@ export function PatientPictogramView({
               <p className="text-[15px] text-[#57534E] mt-1">
                 {t.guideSubtitle}
               </p>
-              {/* 1-Tap Multilingual Switcher (English, Español, Français, Twi) */}
+              {/* 1-Tap Multilingual Switcher (English, Español, Français, हिन्दी) */}
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5 no-print">
                 <Globe className="h-3.5 w-3.5 text-[#0F766E] mr-0.5" />
                 {(Object.keys(SCHEDULE_I18N) as ScheduleLang[]).map((code) => (

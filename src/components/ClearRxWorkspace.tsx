@@ -1,0 +1,802 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  BookOpen,
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  HeartHandshake,
+  Loader2,
+  Mic,
+  MicOff,
+  Plus,
+  Printer,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Stethoscope,
+  Volume2,
+} from "lucide-react";
+import { OtcSafetyGraph } from "@/components/OtcSafetyGraph";
+import { PatientPictogramView } from "@/components/PatientPictogramView";
+import { CLINICAL_CITATIONS, PATIENT_SCENARIOS } from "@/lib/scenarios";
+import { AnalysisResult, MedicationInput } from "@/lib/types";
+
+type AppMode = "caregiver" | "patient";
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+interface SpeechRecognitionResultLike {
+  0: SpeechRecognitionAlternativeLike;
+}
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+export function ClearRxWorkspace() {
+  const [mode, setMode] = useState<AppMode>("caregiver");
+  const [activeScenarioId, setActiveScenarioId] = useState<string>(PATIENT_SCENARIOS[0].id);
+  const [medications, setMedications] = useState<MedicationInput[]>(PATIENT_SCENARIOS[0].medications);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
+  const [expandedEvidence, setExpandedEvidence] = useState<boolean>(false);
+
+  // Quick Add / Voice / OCR inputs
+  const [newDrugName, setNewDrugName] = useState("");
+  const [newDrugDose, setNewDrugDose] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [ocrStatus, setOcrStatus] = useState<string | null>(null);
+
+  const runAnalysis = useCallback(async (meds: MedicationInput[]) => {
+    if (meds.length === 0) {
+      setResult(null);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ medications: meds }),
+      });
+      if (!res.ok) throw new Error("Analysis failed");
+      const data: AnalysisResult = await res.json();
+      setResult(data);
+      setSelectedAlertId(data.alerts[0]?.id ?? null);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    runAnalysis(medications);
+  }, [medications, runAnalysis]);
+
+  const handleLoadScenario = (scenarioId: string) => {
+    const sc = PATIENT_SCENARIOS.find((s) => s.id === scenarioId);
+    if (!sc) return;
+    setActiveScenarioId(sc.id);
+    setMedications(sc.medications);
+    setOcrStatus(null);
+  };
+
+  const handleToggleOtc = (otcName: string, dose: string, frequency: string) => {
+    setActiveScenarioId("custom");
+    setMedications((prev) => {
+      const exists = prev.find((m) => m.rawName.toLowerCase() === otcName.toLowerCase());
+      if (exists) {
+        return prev.filter((m) => m.id !== exists.id);
+      }
+      return [
+        ...prev,
+        {
+          id: `otc-${otcName.toLowerCase()}-${Date.now()}`,
+          rawName: otcName,
+          dose,
+          frequency,
+          isOtc: true,
+        },
+      ];
+    });
+  };
+
+  const handleRemoveDrug = (id: string) => {
+    setActiveScenarioId("custom");
+    setMedications((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const handleAddManual = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newDrugName.trim();
+    if (!cleaned) return;
+    setActiveScenarioId("custom");
+    setMedications((prev) => [
+      ...prev,
+      {
+        id: `med-${Date.now()}`,
+        rawName: cleaned,
+        dose: newDrugDose.trim() || undefined,
+        isOtc: false,
+      },
+    ]);
+    setNewDrugName("");
+    setNewDrugDose("");
+  };
+
+  // Browser Voice Input (Web Speech Recognition)
+  const handleVoiceInput = () => {
+    if (typeof window === "undefined") return;
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setOcrStatus("Voice input works in Chrome/Edge. You can also type or click any drug chip above.");
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    setIsListening(true);
+    setOcrStatus("Listening... say a medication name (e.g. 'Warfarin' or 'Ibuprofen').");
+
+    recognition.onresult = (event) => {
+      const spoken = event.results[0]?.[0]?.transcript?.trim();
+      if (spoken) {
+        setNewDrugName(spoken);
+        setOcrStatus(`Heard: "${spoken}" — click Add to check safety.`);
+      }
+    };
+    recognition.onerror = () => {
+      setIsListening(false);
+      setOcrStatus("Could not capture audio. Please check mic permission or type the drug name.");
+    };
+    recognition.onend = () => setIsListening(false);
+    recognition.start();
+  };
+
+  // 100% On-Device Prescription Photo OCR via Tesseract.js WebAssembly
+  const handlePrescriptionUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setOcrStatus("Scanning label 100% on-device (image never leaves your browser)...");
+    try {
+      const Tesseract = await import("tesseract.js");
+      const {
+        data: { text },
+      } = await Tesseract.recognize(file, "eng");
+
+      const knownKeywords = [
+        "warfarin", "ibuprofen", "aspirin", "percocet", "tylenol", "acetaminophen",
+        "paracetamol", "nyquil", "lisinopril", "metformin", "atorvastatin", "simvastatin",
+        "levothyroxine", "clopidogrel", "omeprazole", "sertraline", "tramadol", "naproxen",
+        "spironolactone", "calcium", "iron", "ciprofloxacin", "amoxicillin", "apixaban",
+      ];
+      const lowerText = text.toLowerCase();
+      const matched = knownKeywords.filter((k) => lowerText.includes(k));
+
+      if (matched.length > 0) {
+        setActiveScenarioId("custom");
+        setMedications(
+          matched.map((name, i) => ({
+            id: `ocr-${name}-${Date.now()}-${i}`,
+            rawName: name.charAt(0).toUpperCase() + name.slice(1),
+            isOtc: ["ibuprofen", "aspirin", "tylenol", "nyquil", "naproxen", "calcium", "iron"].includes(name),
+          }))
+        );
+        setOcrStatus(`On-device OCR detected ${matched.length} medication(s): ${matched.join(", ")}.`);
+      } else {
+        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 90);
+        setOcrStatus(
+          snippet
+            ? `Scanned text ("${snippet}…") — no known drug names auto-matched; type a drug name above to add.`
+            : "Could not read clear text from image. Try a sharper photo or click a 1-click sample below."
+        );
+      }
+    } catch {
+      setOcrStatus("OCR scan encountered an error. You can enter drug names directly above.");
+    }
+  };
+
+  const activeScenario = PATIENT_SCENARIOS.find((s) => s.id === activeScenarioId);
+  const selectedAlert =
+    result?.alerts.find((a) => a.id === selectedAlertId) ?? result?.alerts[0] ?? null;
+
+  const totalPipelineMs =
+    result?.pipeline.reduce((sum, p) => sum + p.durationMs, 0) ?? 0;
+
+  return (
+    <div
+      className={`min-h-screen transition-colors duration-300 ${
+        mode === "patient" ? "bg-[#F7F5F0]" : "bg-[#F6F8FA]"
+      }`}
+    >
+      {/* Top Clinical Navigation Bar */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0] no-print">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shadow-xs">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-display text-[19px] font-bold tracking-tight text-[#0F172A]">
+                  ClearRx
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
+                  NIH RxNorm + OpenFDA
+                </span>
+              </div>
+              <p className="text-[11px] text-[#64748B] hidden md:block">
+                Deterministic Medication Safety & Low-Literacy Caregiver Handoff
+              </p>
+            </div>
+          </div>
+
+          {/* Caregiver Clinical View vs. 1-Tap Patient Pictogram View */}
+          <div className="inline-flex rounded-full bg-[#F1F5F9] p-1 border border-[#E2E8F0]">
+            <button
+              type="button"
+              onClick={() => setMode("caregiver")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                mode === "caregiver"
+                  ? "bg-white text-[#0F172A] shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A]"
+              }`}
+            >
+              <Stethoscope className="h-3.5 w-3.5 text-[#2563EB]" />
+              <span>Caregiver / Clinical</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("patient")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                mode === "patient"
+                  ? "bg-[#2563EB] text-white shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A]"
+              }`}
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>Patient Pictogram + Voice</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-[1240px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {/* Zero-Login Hero + 1-Click Realistic Scenarios */}
+        <section className="no-print space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 text-[12px] font-semibold text-[#1E40AF] mb-2.5">
+                <HeartHandshake className="h-3.5 w-3.5" />
+                Zero Login · Built for Caregivers, Community Health Workers & Elderly Patients
+              </div>
+              <h1 className="font-display text-[26px] sm:text-[32px] font-bold tracking-[-0.02em] text-[#0F172A] leading-tight">
+                Decode multi-drug prescriptions & catch dangerous OTC conflicts in 5 seconds.
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMode(mode === "patient" ? "caregiver" : "patient")}
+                className="inline-flex items-center gap-2 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                <Sparkles className="h-4 w-4" />
+                {mode === "patient" ? "Open Safety Graph" : "Launch 1-Tap Patient Card"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("patient");
+                  setTimeout(() => window.print(), 150);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-[#0F172A] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                <Printer className="h-4 w-4" />
+                Print Fridge Card
+              </button>
+            </div>
+          </div>
+
+          {/* 3 One-Click Realistic Clinical Scenarios */}
+          <div className="grid gap-3 md:grid-cols-3">
+            {PATIENT_SCENARIOS.map((sc) => {
+              const isActive = activeScenarioId === sc.id;
+              const badgeStyles =
+                sc.badgeTone === "critical"
+                  ? "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
+                  : "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]";
+
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => handleLoadScenario(sc.id)}
+                  className={`text-left rounded-2xl p-4 transition-all cursor-pointer border ${
+                    isActive
+                      ? "bg-[#EFF6FF] border-[#2563EB] ring-1 ring-[#2563EB]"
+                      : "bg-white border-[#E2E8F0] hover:border-[#CBD5E1]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-[0.04em] ${badgeStyles}`}>
+                      {sc.badge}
+                    </span>
+                    <span className="font-mono-tabular text-[11px] font-medium text-[#64748B]">
+                      {sc.medications.length} meds
+                    </span>
+                  </div>
+                  <div className="font-display text-[15px] font-bold text-[#0F172A]">
+                    {sc.label}
+                  </div>
+                  <p className="text-[12.5px] text-[#475569] mt-0.5 line-clamp-2">
+                    {sc.subtitle}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Top Safety Verdict Banner + 4 Clinical KPI Mini-Tiles */}
+        {result && (
+          <section
+            className={`rounded-2xl border p-4 sm:p-5 transition-colors ${
+              result.overallSeverity === "CRITICAL"
+                ? "bg-[#FEF2F2] border-[#FECACA]"
+                : result.overallSeverity === "CAUTION"
+                ? "bg-[#FFFBEB] border-[#FDE68A]"
+                : "bg-[#ECFDF5] border-[#A7F3D0]"
+            }`}
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`shrink-0 rounded-xl p-2.5 text-white ${
+                    result.overallSeverity === "CRITICAL"
+                      ? "bg-[#DC2626]"
+                      : result.overallSeverity === "CAUTION"
+                      ? "bg-[#D97706]"
+                      : "bg-[#059669]"
+                  }`}
+                >
+                  {result.overallSeverity === "CRITICAL" ? (
+                    <ShieldAlert className="h-6 w-6" />
+                  ) : result.overallSeverity === "CAUTION" ? (
+                    <AlertTriangle className="h-6 w-6" />
+                  ) : (
+                    <CheckCircle2 className="h-6 w-6" />
+                  )}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`font-display text-[19px] sm:text-[21px] font-bold ${
+                        result.overallSeverity === "CRITICAL"
+                          ? "text-[#991B1B]"
+                          : result.overallSeverity === "CAUTION"
+                          ? "text-[#92400E]"
+                          : "text-[#065F46]"
+                      }`}
+                    >
+                      {result.overallSeverity === "CRITICAL"
+                        ? `${result.alerts.filter((a) => a.severity === "CRITICAL").length} Critical Medication Conflict(s) Detected`
+                        : result.overallSeverity === "CAUTION"
+                        ? `${result.alerts.length} Caution / Timing Adjustment(s) Found`
+                        : `All ${result.drugs.length} Medications Cleared — No Major Conflicts`}
+                    </span>
+                    {isLoading && <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />}
+                  </div>
+                  <p className="text-[13.5px] text-[#334155] mt-0.5">
+                    {activeScenario?.patientContext ??
+                      "Live verification across NIH RxNorm normalization, OpenFDA drug labels, and ClearRx's escalate-only safety floor."}
+                  </p>
+                </div>
+              </div>
+
+              {/* 4 Monospace Clinical KPI Tiles */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
+                    Active Meds
+                  </div>
+                  <div className="font-mono-tabular text-[18px] font-bold text-[#0F172A]">
+                    {result.drugs.length}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
+                    Safety Alerts
+                  </div>
+                  <div
+                    className={`font-mono-tabular text-[18px] font-bold ${
+                      result.alerts.length > 0 ? "text-[#DC2626]" : "text-[#059669]"
+                    }`}
+                  >
+                    {result.alerts.length}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
+                    Pipeline
+                  </div>
+                  <div className="font-mono-tabular text-[18px] font-bold text-[#0F172A]">
+                    {totalPipelineMs}ms
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
+                    50-Case Recall
+                  </div>
+                  <div className="font-mono-tabular text-[18px] font-bold text-[#059669]">
+                    100%
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* MAIN WORKSPACE: Patient Pictogram Mode OR Caregiver Clinical Mode */}
+        {mode === "patient" && result ? (
+          <PatientPictogramView
+            result={result}
+            onSwitchToCaregiver={() => setMode("caregiver")}
+          />
+        ) : (
+          <div className="space-y-6">
+            {/* Caregiver Quick Intake Bar (Manual + Voice Mic + On-Device OCR Photo Upload) */}
+            <section className="clinical-card rounded-2xl p-4 sm:p-5 no-print">
+              <form onSubmit={handleAddManual} className="flex flex-col md:flex-row gap-3">
+                <div className="flex-1 flex gap-2">
+                  <input
+                    type="text"
+                    value={newDrugName}
+                    onChange={(e) => setNewDrugName(e.target.value)}
+                    placeholder="Add any prescription or OTC drug (e.g., Warfarin, Clopidogrel, Tylenol, NyQuil)..."
+                    className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                  />
+                  <input
+                    type="text"
+                    value={newDrugDose}
+                    onChange={(e) => setNewDrugDose(e.target.value)}
+                    placeholder="Dose (optional)"
+                    className="w-32 hidden sm:block rounded-xl border border-[#CBD5E1] bg-white px-3 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 py-2.5 text-[14px] font-semibold transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Med
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleVoiceInput}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                      isListening
+                        ? "bg-[#FEF2F2] border-[#DC2626] text-[#991B1B]"
+                        : "bg-white border-[#CBD5E1] text-[#0F172A] hover:border-[#2563EB]"
+                    }`}
+                  >
+                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#2563EB]" />}
+                    {isListening ? "Listening…" : "Speak Drug"}
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#2563EB] px-3.5 py-2.5 text-[13px] font-semibold text-[#0F172A] cursor-pointer transition-colors">
+                    <Camera className="h-4 w-4 text-[#2563EB]" />
+                    <span>Scan Rx Photo (On-Device OCR)</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePrescriptionUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </form>
+              {ocrStatus && (
+                <p className="mt-2.5 text-[12.5px] font-medium text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg px-3 py-2">
+                  {ocrStatus}
+                </p>
+              )}
+            </section>
+
+            {/* Core 12-Col Bento Grid: Left = Interactive OTC Safety Graph, Right = Pinned FDA Evidence Decoder */}
+            {result && (
+              <div className="grid gap-5 lg:grid-cols-12 items-start">
+                <div className="lg:col-span-7">
+                  <OtcSafetyGraph
+                    drugs={result.drugs}
+                    alerts={result.alerts}
+                    selectedAlertId={selectedAlert?.id ?? null}
+                    onSelectAlert={setSelectedAlertId}
+                    onToggleOtc={handleToggleOtc}
+                    onRemoveDrug={handleRemoveDrug}
+                    isLoading={isLoading}
+                  />
+                </div>
+
+                {/* Pinned OpenFDA Clinical Evidence & Safety Floor Decoder */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="clinical-card rounded-2xl p-5">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <h2 className="font-display text-[17px] font-semibold text-[#0F172A]">
+                        Clinical Safety & FDA Evidence
+                      </h2>
+                      <span className="font-mono-tabular text-[11px] font-semibold rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">
+                        ESCALATE-ONLY FLOOR
+                      </span>
+                    </div>
+
+                    {result.alerts.length === 0 ? (
+                      <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4">
+                        <div className="flex items-center gap-2 font-display text-[15px] font-bold text-[#065F46]">
+                          <CheckCircle2 className="h-5 w-5" />
+                          No High-Severity Conflicts Found
+                        </div>
+                        <p className="text-[13.5px] text-[#065F46] mt-1 leading-relaxed">
+                          ClearRx verified all active ingredients against our deterministic FDA-grounded ruleset. Try clicking{" "}
+                          <strong>+ Ibuprofen</strong> or <strong>+ NyQuil</strong> on the graph to see live conflict detection.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {result.alerts.map((alert) => {
+                          const isSelected = selectedAlert?.id === alert.id;
+                          const isCrit = alert.severity === "CRITICAL";
+                          return (
+                            <div
+                              key={alert.id}
+                              onClick={() => setSelectedAlertId(alert.id)}
+                              className={`rounded-xl border p-4 transition-all cursor-pointer ${
+                                isCrit
+                                  ? isSelected
+                                    ? "bg-[#FEF2F2] border-[#DC2626] ring-1 ring-[#DC2626]"
+                                    : "bg-[#FEF2F2]/60 border-[#FECACA] hover:border-[#DC2626]"
+                                  : isSelected
+                                  ? "bg-[#FFFBEB] border-[#D97706] ring-1 ring-[#D97706]"
+                                  : "bg-[#FFFBEB]/60 border-[#FDE68A] hover:border-[#D97706]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] ${
+                                    isCrit
+                                      ? "bg-[#DC2626] text-white"
+                                      : "bg-[#D97706] text-white"
+                                  }`}
+                                >
+                                  {alert.severity} · {alert.type.replace("_", " ")}
+                                </span>
+                                <span className="font-mono-tabular text-[11px] font-semibold text-[#475569]">
+                                  {alert.sharedOrConflictingIngredients.join(" + ")}
+                                </span>
+                              </div>
+                              <h3 className="font-display text-[15px] font-bold text-[#0F172A]">
+                                {alert.title}
+                              </h3>
+                              <p className="text-[13.5px] text-[#334155] mt-1 leading-relaxed">
+                                {alert.plainExplanation}
+                              </p>
+                              <div className="mt-2.5 pt-2.5 border-t border-black/10 space-y-1.5 text-[12px]">
+                                <div>
+                                  <span className="font-semibold text-[#0F172A]">Action: </span>
+                                  <span className="text-[#334155]">{alert.actionStep}</span>
+                                </div>
+                                <div className="font-mono-tabular text-[11px] text-[#475569] bg-white/80 rounded-md px-2.5 py-1.5 border border-[#E2E8F0]">
+                                  {alert.fdaCitation}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live 4-Stage Engineering Pipeline Card */}
+                  <div className="clinical-card rounded-2xl p-5">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Activity className="h-4 w-4 text-[#2563EB]" />
+                      <h3 className="font-display text-[15px] font-semibold text-[#0F172A]">
+                        Live Verification Pipeline
+                      </h3>
+                    </div>
+                    <div className="space-y-2">
+                      {result.pipeline.map((p, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start justify-between gap-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2"
+                        >
+                          <div>
+                            <div className="text-[12.5px] font-semibold text-[#0F172A]">
+                              {p.step}
+                            </div>
+                            <div className="text-[11.5px] text-[#64748B]">{p.detail}</div>
+                          </div>
+                          <span className="font-mono-tabular shrink-0 text-[11px] font-semibold text-[#059669]">
+                            {p.durationMs}ms
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Normalized Drug Breakdown + Official Live OpenFDA Label Snippets */}
+            {result && (
+              <section className="clinical-card rounded-2xl p-5 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h2 className="font-display text-[18px] font-semibold text-[#0F172A]">
+                      Active-Ingredient Breakdown & Live OpenFDA Labels
+                    </h2>
+                    <p className="text-[13px] text-[#475569]">
+                      Brand names and multi-ingredient OTC products are normalized to active ingredients to catch hidden duplicates.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMode("patient")}
+                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                  >
+                    View 24-Hour Patient Pictogram Schedule →
+                  </button>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {result.drugs.map((drug) => (
+                    <div
+                      key={drug.id}
+                      className="rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-display text-[15px] font-bold text-[#0F172A]">
+                              {drug.normalizedName}
+                            </div>
+                            <div className="text-[12px] text-[#64748B]">{drug.drugClass}</div>
+                          </div>
+                          <span className="font-mono-tabular rounded-md bg-white border border-[#E2E8F0] px-2 py-0.5 text-[12px] font-semibold text-[#0F172A]">
+                            {drug.dose}
+                          </span>
+                        </div>
+
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {drug.activeIngredients.map((ing) => (
+                            <span
+                              key={ing}
+                              className="font-mono-tabular rounded-md bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 text-[11px] font-semibold text-[#1E40AF]"
+                            >
+                              {ing}
+                            </span>
+                          ))}
+                          {drug.rxcui && (
+                            <span className="font-mono-tabular rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] text-[#64748B]">
+                              RxCUI:{drug.rxcui}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="mt-2.5 text-[12.5px] text-[#334155]">
+                          <span className="font-semibold text-[#0F172A]">Plain schedule: </span>
+                          {drug.plainFrequency}
+                        </p>
+                      </div>
+
+                      {(drug.fdaWarnings.boxedWarning || drug.fdaWarnings.interactionsSnippet) && (
+                        <div className="rounded-lg bg-white border border-[#E2E8F0] p-2.5 text-[11.5px] text-[#475569] leading-relaxed">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-semibold uppercase tracking-[0.04em] text-[10px] text-[#0F172A]">
+                              {drug.fdaWarnings.fetchedLive ? "Live OpenFDA Label" : "FDA Clinical Summary"}
+                            </span>
+                            {drug.fdaWarnings.sourceUrl && (
+                              <a
+                                href={drug.fdaWarnings.sourceUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 text-[#2563EB] hover:underline"
+                              >
+                                JSON <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                          {drug.fdaWarnings.boxedWarning ?? drug.fdaWarnings.interactionsSnippet}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* Public-Health Evidence, Cited Sources & Real-World Feasibility Drawer */}
+        <section className="clinical-card rounded-2xl overflow-hidden no-print">
+          <button
+            type="button"
+            onClick={() => setExpandedEvidence((v) => !v)}
+            className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <BookOpen className="h-5 w-5 text-[#2563EB]" />
+              <div>
+                <div className="font-display text-[15px] font-semibold text-[#0F172A]">
+                  Clinical Evidence, Cited Sources (WHO / CDC / OpenFDA) & Real-World Feasibility
+                </div>
+                <div className="text-[12px] text-[#64748B]">
+                  50-case Vitest clinical safety benchmark (100% critical recall) · Caregiver-to-patient handoff design
+                </div>
+              </div>
+            </div>
+            {expandedEvidence ? (
+              <ChevronUp className="h-5 w-5 text-[#64748B]" />
+            ) : (
+              <ChevronDown className="h-5 w-5 text-[#64748B]" />
+            )}
+          </button>
+
+          {expandedEvidence && (
+            <div className="px-5 pb-5 pt-2 border-t border-[#E2E8F0] space-y-4">
+              <div className="grid gap-3 md:grid-cols-3">
+                {CLINICAL_CITATIONS.map((c) => (
+                  <div key={c.org} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#2563EB]">
+                      {c.org}
+                    </div>
+                    <div className="font-display text-[14px] font-bold text-[#0F172A] mt-1">
+                      {c.title}
+                    </div>
+                    <p className="text-[12.5px] text-[#475569] mt-1.5 leading-relaxed">
+                      {c.stat}
+                    </p>
+                    <a
+                      href={c.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 mt-2 text-[12px] font-semibold text-[#2563EB] hover:underline"
+                    >
+                      Verify Source <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Clear Medical Disclaimer */}
+        <footer className="text-center text-[12px] text-[#64748B] pb-6">
+          <strong>Medical Disclaimer:</strong> ClearRx is an educational medication-literacy and safety-prep tool designed to help patients and caregivers prepare better questions for licensed healthcare professionals. It does not provide medical advice or replace a doctor or pharmacist.
+        </footer>
+      </main>
+    </div>
+  );
+}

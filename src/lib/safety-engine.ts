@@ -1,0 +1,495 @@
+import { NormalizedDrug, SafetyAlert, ScheduleItem, Severity, TimeSlot } from "./types";
+
+interface DeterministicRule {
+  id: string;
+  groupA: string[];
+  groupB: string[];
+  severity: Exclude<Severity, "SAFE">;
+  type: "INTERACTION" | "TIMING_CONFLICT";
+  title: string;
+  plainExplanation: string;
+  clinicalMechanism: string;
+  actionStep: string;
+  fdaCitation: string;
+}
+
+/**
+ * Escalate-only severity function (inspired by Solace's deterministic safety floor).
+ * By design, risk can ONLY move upward (SAFE -> CAUTION -> CRITICAL), never downgrade.
+ */
+const SEVERITY_RANK: Record<Severity, number> = {
+  SAFE: 0,
+  CAUTION: 1,
+  CRITICAL: 2,
+};
+
+export function escalateSeverity(current: Severity, incoming: Severity): Severity {
+  return SEVERITY_RANK[incoming] > SEVERITY_RANK[current] ? incoming : current;
+}
+
+/**
+ * FDA-grounded deterministic clinical interaction ruleset.
+ * Covers major bleeding, hepatotoxicity, serotonin syndrome, renal injury,
+ * severe hypotension, arrhythmia, and absorption-blocking conflicts.
+ */
+export const DETERMINISTIC_RULES: DeterministicRule[] = [
+  {
+    id: "warfarin-nsaid-bleeding",
+    groupA: ["warfarin", "apixaban"],
+    groupB: ["ibuprofen", "naproxen"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Severe Internal Bleeding Risk (Blood Thinner + NSAID)",
+    plainExplanation:
+      "Taking this painkiller with your blood thinner makes dangerous stomach or internal bleeding much more likely.",
+    clinicalMechanism:
+      "Additive anticoagulant + antiplatelet effects combined with NSAID-induced gastric mucosal injury.",
+    actionStep:
+      "Do NOT combine without explicit approval from your doctor. Ask your pharmacist about safer pain options.",
+    fdaCitation:
+      "OpenFDA Warfarin/Apixaban & NSAID Boxed Warnings: Concomitant NSAIDs markedly increase serious GI bleeding risk.",
+  },
+  {
+    id: "warfarin-aspirin-bleeding",
+    groupA: ["warfarin", "apixaban"],
+    groupB: ["aspirin"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "High Bleeding Risk (Blood Thinner + Aspirin)",
+    plainExplanation:
+      "Combining a blood thinner with Aspirin thins your blood twice as much and raises serious bleeding risk.",
+    clinicalMechanism:
+      "Dual antithrombotic therapy (coagulation cascade inhibition + irreversible COX-1 platelet inhibition).",
+    actionStep:
+      "Confirm with your prescribing doctor whether dual therapy was specifically intended and monitor for bruising or dark stools.",
+    fdaCitation:
+      "OpenFDA Warfarin Label (Section 7): Antiplatelet agents including aspirin increase bleeding risk.",
+  },
+  {
+    id: "nitrate-pde5-hypotension",
+    groupA: ["sildenafil"],
+    groupB: ["nitroglycerin"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Life-Threatening Blood Pressure Drop (Nitrate + Sildenafil)",
+    plainExplanation:
+      "Taking these two medicines together can cause your blood pressure to crash to dangerous levels.",
+    clinicalMechanism:
+      "Synergistic cGMP-mediated vasodilation leading to severe, refractory hypotension.",
+    actionStep:
+      "NEVER take together. Seek immediate medical advice if both are on your medication list.",
+    fdaCitation:
+      "OpenFDA Sildenafil Contraindications (Section 4): Absolutely contraindicated with organic nitrates.",
+  },
+  {
+    id: "ssri-serotonergic-syndrome",
+    groupA: ["sertraline", "fluoxetine"],
+    groupB: ["tramadol", "dextromethorphan"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Serotonin Syndrome Risk (Antidepressant + Cough/Pain Med)",
+    plainExplanation:
+      "Mixing this antidepressant with Tramadol or Dextromethorphan (found in NyQuil/DayQuil) can trigger dangerous serotonin buildup, confusion, or rapid heart rate.",
+    clinicalMechanism:
+      "Excessive central nervous system serotonergic activity via dual reuptake inhibition.",
+    actionStep:
+      "Avoid OTC cough syrups containing Dextromethorphan and ask your pharmacist for a safe alternative.",
+    fdaCitation:
+      "OpenFDA Sertraline/Fluoxetine Drug Interactions: Serotonin syndrome risk with tramadol and dextromethorphan.",
+  },
+  {
+    id: "clopidogrel-omeprazole",
+    groupA: ["clopidogrel"],
+    groupB: ["omeprazole"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Reduced Heart Protection (Clopidogrel + Omeprazole)",
+    plainExplanation:
+      "Omeprazole blocks your body from activating Clopidogrel, leaving you less protected against blood clots and heart attack.",
+    clinicalMechanism:
+      "CYP2C19 inhibition by omeprazole prevents conversion of clopidogrel prodrug to its active metabolite.",
+    actionStep:
+      "Ask your doctor or pharmacist about switching to a non-interacting acid reducer (such as pantoprazole or famotidine).",
+    fdaCitation:
+      "OpenFDA Clopidogrel Boxed Warning & Section 7: Avoid concomitant use with omeprazole.",
+  },
+  {
+    id: "ace-potassium-hyperkalemia",
+    groupA: ["lisinopril", "losartan"],
+    groupB: ["spironolactone", "potassium"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Dangerous High Potassium Risk (Hyperkalemia)",
+    plainExplanation:
+      "Both medicines raise potassium in your blood. Too much potassium can cause dangerous heart rhythm problems.",
+    clinicalMechanism:
+      "Reduced aldosterone-mediated renal potassium excretion leading to serum potassium accumulation.",
+    actionStep:
+      "Do not take extra potassium supplements without doctor lab monitoring.",
+    fdaCitation:
+      "OpenFDA Lisinopril/Spironolactone Label (Section 7): Coadministration increases risk of severe hyperkalemia.",
+  },
+  {
+    id: "simvastatin-clarithromycin",
+    groupA: ["simvastatin"],
+    groupB: ["clarithromycin"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Severe Muscle Breakdown Risk (Statin + Antibiotic)",
+    plainExplanation:
+      "This antibiotic stops your body from clearing Simvastatin, causing toxic buildup that can damage muscles and kidneys.",
+    clinicalMechanism:
+      "Strong CYP3A4 inhibition dramatically elevates simvastatin plasma concentrations (rhabdomyolysis risk).",
+    actionStep:
+      "Ask your doctor if Simvastatin should be temporarily paused while taking Clarithromycin.",
+    fdaCitation:
+      "OpenFDA Simvastatin Contraindications (Section 4): Contraindicated with strong CYP3A4 inhibitors including clarithromycin.",
+  },
+  {
+    id: "digoxin-amiodarone",
+    groupA: ["digoxin"],
+    groupB: ["amiodarone"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Digoxin Toxicity Risk",
+    plainExplanation:
+      "Amiodarone can double the amount of Digoxin in your body, leading to nausea, vision changes, or dangerous heart rhythms.",
+    clinicalMechanism:
+      "P-glycoprotein inhibition reduces renal and non-renal digoxin clearance.",
+    actionStep:
+      "Doctors typically cut the Digoxin dose in half and monitor blood levels—confirm your dose with your clinic.",
+    fdaCitation:
+      "OpenFDA Amiodarone/Digoxin Label: Reduce digoxin dose by ~50% when starting amiodarone.",
+  },
+  {
+    id: "methotrexate-nsaid",
+    groupA: ["methotrexate"],
+    groupB: ["ibuprofen", "naproxen", "aspirin"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Methotrexate Toxicity Risk (Methotrexate + NSAID)",
+    plainExplanation:
+      "Common painkillers like Ibuprofen or Naproxen can trap Methotrexate in your body at toxic levels.",
+    clinicalMechanism:
+      "NSAIDs decrease renal tubular secretion of methotrexate, elevating systemic toxicity.",
+    actionStep:
+      "Avoid over-the-counter NSAIDs unless your rheumatologist explicitly approved them.",
+    fdaCitation:
+      "OpenFDA Methotrexate Boxed Warning: Concomitant NSAIDs can elevate and prolong serum methotrexate levels.",
+  },
+  {
+    id: "lithium-nsaid",
+    groupA: ["lithium"],
+    groupB: ["ibuprofen", "naproxen"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Lithium Toxicity Risk (Lithium + NSAID)",
+    plainExplanation:
+      "Taking Ibuprofen or Naproxen with Lithium can push Lithium levels too high, causing tremors, confusion, or kidney harm.",
+    clinicalMechanism:
+      "Prostaglandin inhibition reduces renal lithium clearance, increasing plasma lithium concentrations.",
+    actionStep:
+      "Avoid OTC NSAIDs and check with your doctor or pharmacist before taking pain relievers.",
+    fdaCitation:
+      "OpenFDA Lithium Carbonate Label (Section 7): NSAIDs increase plasma lithium levels and toxicity risk.",
+  },
+  {
+    id: "ace-nsaid-kidney",
+    groupA: ["lisinopril", "losartan"],
+    groupB: ["ibuprofen", "naproxen"],
+    severity: "CAUTION",
+    type: "INTERACTION",
+    title: "Kidney Strain & Reduced Blood Pressure Control",
+    plainExplanation:
+      "Taking Ibuprofen or Naproxen regularly can make your blood pressure medicine work less well and strain your kidneys.",
+    clinicalMechanism:
+      "NSAID-induced afferent arteriolar vasoconstriction opposes ACEi/ARB efferent dilation, lowering GFR.",
+    actionStep:
+      "Limit NSAID use and ask your pharmacist for a safer pain option for blood pressure patients.",
+    fdaCitation:
+      "OpenFDA Lisinopril/Losartan Label (Section 7): NSAIDs may attenuate antihypertensive effect and impair renal function.",
+  },
+  {
+    id: "duplicate-nsaid-class",
+    groupA: ["ibuprofen"],
+    groupB: ["naproxen", "aspirin"],
+    severity: "CAUTION",
+    type: "INTERACTION",
+    title: "Double NSAID / Stomach Bleeding Risk",
+    plainExplanation:
+      "Taking two NSAID pain relievers together does not give better relief—it doubles your risk of stomach ulcers and bleeding.",
+    clinicalMechanism:
+      "Redundant COX-1/COX-2 inhibition without additive analgesia; ibuprofen can also blunt low-dose aspirin cardioprotection.",
+    actionStep:
+      "Stick to one NSAID at a time and check with a pharmacist if you take daily low-dose Aspirin.",
+    fdaCitation:
+      "OpenFDA NSAID Labeling: Avoid concomitant use of multiple NSAIDs.",
+  },
+  {
+    id: "opioid-sedating-antihistamine",
+    groupA: ["oxycodone", "hydrocodone", "tramadol"],
+    groupB: ["doxylamine", "diphenhydramine"],
+    severity: "CRITICAL",
+    type: "INTERACTION",
+    title: "Dangerous Sedation & Slowed Breathing Risk",
+    plainExplanation:
+      "Mixing opioid pain medicine with sedating sleep/cold medicines (like NyQuil or Benadryl) can cause extreme drowsiness or dangerously slow breathing.",
+    clinicalMechanism:
+      "Additive central nervous system (CNS) and respiratory depression.",
+    actionStep:
+      "Do not take sedating cold or allergy medicines while using prescription opioid pain relievers.",
+    fdaCitation:
+      "OpenFDA Opioid Boxed Warning: Concomitant CNS depressants risk profound sedation and respiratory depression.",
+  },
+  {
+    id: "levothyroxine-mineral-absorption",
+    groupA: ["levothyroxine"],
+    groupB: ["calcium carbonate", "iron"],
+    severity: "CAUTION",
+    type: "TIMING_CONFLICT",
+    title: "Timing Conflict: Antacid/Mineral Blocks Thyroid Medicine",
+    plainExplanation:
+      "Calcium (like Tums) or Iron sticks to Levothyroxine in your stomach so your body cannot absorb it.",
+    clinicalMechanism:
+      "Chelation / adsorption in the GI tract markedly reduces levothyroxine bioavailability.",
+    actionStep:
+      "Take Levothyroxine first thing in the morning on an empty stomach, and wait at least 4 hours before taking Calcium, Tums, or Iron.",
+    fdaCitation:
+      "OpenFDA Levothyroxine Label (Section 7): Separate administration from calcium/iron salts by at least 4 hours.",
+  },
+  {
+    id: "cipro-mineral-absorption",
+    groupA: ["ciprofloxacin"],
+    groupB: ["calcium carbonate", "iron"],
+    severity: "CAUTION",
+    type: "TIMING_CONFLICT",
+    title: "Timing Conflict: Antacid/Iron Weakens Antibiotic",
+    plainExplanation:
+      "Calcium (Tums) or Iron blocks Ciprofloxacin from entering your bloodstream, so your infection may not heal.",
+    clinicalMechanism:
+      "Divalent/trivalent cation chelation reduces fluoroquinolone GI absorption by up to 90%.",
+    actionStep:
+      "Take Ciprofloxacin at least 2 hours before or 6 hours after Tums, Calcium, or Iron.",
+    fdaCitation:
+      "OpenFDA Ciprofloxacin Label (Section 7): Avoid concurrent multivalent cation antacids/minerals.",
+  },
+];
+
+export function runDeterministicSafetyFloor(drugs: NormalizedDrug[]): {
+  overallSeverity: Severity;
+  alerts: SafetyAlert[];
+} {
+  let overallSeverity: Severity = "SAFE";
+  const alerts: SafetyAlert[] = [];
+  const seenKeys = new Set<string>();
+
+  for (let i = 0; i < drugs.length; i++) {
+    for (let j = i + 1; j < drugs.length; j++) {
+      const drugA = drugs[i];
+      const drugB = drugs[j];
+
+      // 1. Duplicate Active Ingredient Check (CRITICAL for Acetaminophen / high-risk ingredients)
+      const shared = drugA.activeIngredients.filter((ing) =>
+        drugB.activeIngredients.includes(ing)
+      );
+      if (shared.length > 0) {
+        const key = `dup-${[drugA.id, drugB.id].sort().join("-")}-${shared.join(",")}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          const isAcetaminophen = shared.includes("acetaminophen");
+          const severity: Exclude<Severity, "SAFE"> = isAcetaminophen
+            ? "CRITICAL"
+            : "CRITICAL";
+          overallSeverity = escalateSeverity(overallSeverity, severity);
+
+          alerts.push({
+            id: key,
+            severity,
+            type: "DUPLICATE_INGREDIENT",
+            drugIds: [drugA.id, drugB.id],
+            drugNames: [drugA.normalizedName, drugB.normalizedName],
+            sharedOrConflictingIngredients: shared,
+            title: isAcetaminophen
+              ? "Hidden Duplicate Acetaminophen — Liver Overdose Risk"
+              : `Duplicate Active Ingredient Detected (${shared.join(", ")})`,
+            plainExplanation: isAcetaminophen
+              ? `Both ${drugA.normalizedName} and ${drugB.normalizedName} contain Acetaminophen. Taking both together can easily exceed the safe daily limit and cause severe liver damage.`
+              : `Both ${drugA.normalizedName} and ${drugB.normalizedName} contain the exact same active medicine (${shared.join(", ")}). Taking both doubles your dose accidentally.`,
+            clinicalMechanism: isAcetaminophen
+              ? "Cumulative acetaminophen intake >4,000 mg/24h overwhelms hepatic glutathione stores, forming toxic NAPQI metabolite."
+              : "Therapeutic duplication leading to supratherapeutic dosing and avoidable adverse drug events.",
+            actionStep:
+              "Stop and check with your pharmacist before taking both. Never stack two products with the same active ingredient.",
+            fdaCitation: isAcetaminophen
+              ? "FDA Acetaminophen Liver Warning: Do not use with any other drug containing acetaminophen (prescription or nonprescription)."
+              : "WHO Medication Without Harm: Eliminate unintentional therapeutic duplication.",
+            source: "DETERMINISTIC_SAFETY_FLOOR",
+          });
+        }
+      }
+
+      // 2. Deterministic Drug-Pair Interaction & Timing Ruleset
+      for (const rule of DETERMINISTIC_RULES) {
+        const matchAB =
+          drugA.activeIngredients.some((ing) => rule.groupA.includes(ing)) &&
+          drugB.activeIngredients.some((ing) => rule.groupB.includes(ing));
+        const matchBA =
+          drugB.activeIngredients.some((ing) => rule.groupA.includes(ing)) &&
+          drugA.activeIngredients.some((ing) => rule.groupB.includes(ing));
+
+        if (matchAB || matchBA) {
+          const key = `rule-${rule.id}-${[drugA.id, drugB.id].sort().join("-")}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            overallSeverity = escalateSeverity(overallSeverity, rule.severity);
+
+            const conflicting = Array.from(
+              new Set([
+                ...drugA.activeIngredients.filter(
+                  (x) => rule.groupA.includes(x) || rule.groupB.includes(x)
+                ),
+                ...drugB.activeIngredients.filter(
+                  (x) => rule.groupA.includes(x) || rule.groupB.includes(x)
+                ),
+              ])
+            );
+
+            alerts.push({
+              id: key,
+              severity: rule.severity,
+              type: rule.type,
+              drugIds: [drugA.id, drugB.id],
+              drugNames: [drugA.normalizedName, drugB.normalizedName],
+              sharedOrConflictingIngredients: conflicting,
+              title: rule.title,
+              plainExplanation: rule.plainExplanation,
+              clinicalMechanism: rule.clinicalMechanism,
+              actionStep: rule.actionStep,
+              fdaCitation: rule.fdaCitation,
+              source: "DETERMINISTIC_SAFETY_FLOOR",
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // Sort CRITICAL first, then CAUTION
+  alerts.sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity]);
+
+  return { overallSeverity, alerts };
+}
+
+export function build24HourSchedule(
+  drugs: NormalizedDrug[],
+  alerts: SafetyAlert[]
+): ScheduleItem[] {
+  const criticalDrugIds = new Set<string>();
+  for (const alert of alerts) {
+    if (alert.severity === "CRITICAL") {
+      criticalDrugIds.add(alert.drugIds[0]);
+      criticalDrugIds.add(alert.drugIds[1]);
+    }
+  }
+
+  const hasLevothyroxine = drugs.some((d) => d.activeIngredients.includes("levothyroxine"));
+  const items: ScheduleItem[] = [];
+
+  for (const drug of drugs) {
+    const lowerFreq = drug.frequency.toLowerCase();
+    const ings = drug.activeIngredients;
+    const isCritical = criticalDrugIds.has(drug.id);
+
+    let slots: TimeSlot[] = ["morning"];
+    let withFood: ScheduleItem["withFood"] = "ANY";
+    let spacingNote: string | undefined;
+
+    if (ings.includes("levothyroxine")) {
+      slots = ["morning"];
+      withFood = "EMPTY_STOMACH";
+      spacingNote = "Take 30–60 min before breakfast; keep 4 hrs away from calcium/iron.";
+    } else if (ings.includes("calcium carbonate") || ings.includes("iron")) {
+      slots = [hasLevothyroxine ? "midday" : "morning"];
+      withFood = "WITH_FOOD";
+      if (hasLevothyroxine) {
+        spacingNote = "Auto-shifted to Midday (4+ hours after Levothyroxine) to prevent blocking absorption.";
+      }
+    } else if (ings.includes("atorvastatin") || ings.includes("simvastatin") || lowerFreq.includes("bedtime") || lowerFreq.includes("nyquil")) {
+      slots = ["bedtime"];
+      withFood = "ANY";
+    } else if (ings.includes("warfarin")) {
+      slots = ["evening"];
+      withFood = "ANY";
+      spacingNote = "Take at the same time every evening; keep vitamin K (leafy greens) consistent.";
+    } else if (lowerFreq.includes("bid") || lowerFreq.includes("twice")) {
+      slots = ["morning", "evening"];
+      withFood = lowerFreq.includes("meal") || lowerFreq.includes("food") || ings.includes("metformin") ? "WITH_FOOD" : "ANY";
+    } else if (lowerFreq.includes("tid") || lowerFreq.includes("three")) {
+      slots = ["morning", "midday", "evening"];
+      withFood = "WITH_FOOD";
+    } else if (lowerFreq.includes("prn") || lowerFreq.includes("needed")) {
+      slots = [ings.includes("doxylamine") || ings.includes("diphenhydramine") ? "bedtime" : "midday"];
+      withFood = ings.includes("ibuprofen") || ings.includes("naproxen") ? "WITH_FOOD" : "ANY";
+      spacingNote = "Only take when needed — do not take automatically every day.";
+    } else {
+      slots = ["morning"];
+      withFood = lowerFreq.includes("food") || lowerFreq.includes("meal") ? "WITH_FOOD" : "ANY";
+    }
+
+    for (const slot of slots) {
+      items.push({
+        drugId: drug.id,
+        drugName: drug.normalizedName,
+        dose: drug.dose,
+        slot,
+        pillsPerDose: 1,
+        withFood,
+        simpleInstruction:
+          withFood === "EMPTY_STOMACH"
+            ? "Take 1 pill with plain water BEFORE eating."
+            : withFood === "WITH_FOOD"
+            ? "Take 1 pill WITH a meal or snack."
+            : "Take 1 pill with a glass of water.",
+        spacingNote,
+        hasCriticalAlert: isCritical,
+      });
+    }
+  }
+
+  return items;
+}
+
+export function generatePharmacistQuestions(
+  drugs: NormalizedDrug[],
+  alerts: SafetyAlert[]
+): string[] {
+  const questions: string[] = [];
+
+  for (const alert of alerts.slice(0, 3)) {
+    if (alert.type === "DUPLICATE_INGREDIENT") {
+      questions.push(
+        `Both ${alert.drugNames[0]} and ${alert.drugNames[1]} contain ${alert.sharedOrConflictingIngredients.join(", ")}. Which one should I stop so I do not accidentally overdose?`
+      );
+    } else if (alert.type === "TIMING_CONFLICT") {
+      questions.push(
+        `How many hours apart should I space ${alert.drugNames[0]} and ${alert.drugNames[1]} so both medicines absorb properly?`
+      );
+    } else {
+      questions.push(
+        `Is there a safer alternative to ${alert.drugNames[1]} that does not conflict with ${alert.drugNames[0]}?`
+      );
+    }
+  }
+
+  if (questions.length === 0) {
+    questions.push(
+      "Are there any over-the-counter painkillers, cold medicines, or herbal supplements I should strictly avoid with this prescription list?"
+    );
+  }
+
+  questions.push(
+    "What exact warning symptoms mean I should stop a medicine and call a clinic or doctor right away?"
+  );
+
+  return questions.slice(0, 4);
+}

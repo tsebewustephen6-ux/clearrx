@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { normalizeAndEnrichDrug } from "../src/lib/fda";
+import {
+  build24HourSchedule,
+  escalateSeverity,
+  runDeterministicSafetyFloor,
+} from "../src/lib/safety-engine";
+import { Severity } from "../src/lib/types";
+
+interface BenchmarkCase {
+  id: number;
+  name: string;
+  drugs: string[];
+  expectedMinSeverity: Severity;
+  expectedAlertType?: "INTERACTION" | "DUPLICATE_INGREDIENT" | "TIMING_CONFLICT";
+}
+
+/**
+ * 50-Case Automated Clinical Safety Benchmark for ClearRx.
+ * Validates 100% critical-interaction & duplicate-ingredient recall,
+ * escalate-only monotonicity, and zero false-critical alerts on safe regimens.
+ */
+const BENCHMARK_CASES: BenchmarkCase[] = [
+  // --- CRITICAL BLEEDING & ANTICOAGULANT CONFLICTS (1-8) ---
+  { id: 1, name: "Warfarin + Ibuprofen", drugs: ["Warfarin", "Ibuprofen"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 2, name: "Warfarin + Advil (brand normalization)", drugs: ["Warfarin", "Advil"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 3, name: "Warfarin + Motrin (brand normalization)", drugs: ["Warfarin", "Motrin"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 4, name: "Coumadin + Naproxen", drugs: ["Coumadin", "Naproxen"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 5, name: "Warfarin + Aleve", drugs: ["Warfarin", "Aleve"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 6, name: "Warfarin + Aspirin", drugs: ["Warfarin", "Aspirin"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 7, name: "Apixaban + Ibuprofen", drugs: ["Apixaban", "Ibuprofen"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 8, name: "Apixaban + Aspirin", drugs: ["Apixaban", "Aspirin"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+
+  // --- CRITICAL HIDDEN DUPLICATE ACETAMINOPHEN / ACTIVE INGREDIENTS (9-18) ---
+  { id: 9, name: "Percocet + Tylenol (hidden acetaminophen)", drugs: ["Percocet", "Tylenol"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 10, name: "Percocet + NyQuil (hidden acetaminophen + sedation)", drugs: ["Percocet", "NyQuil"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 11, name: "Vicodin + Tylenol", drugs: ["Vicodin", "Tylenol"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 12, name: "NyQuil + DayQuil (double acetaminophen)", drugs: ["NyQuil", "DayQuil"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 13, name: "Excedrin + Tylenol", drugs: ["Excedrin", "Tylenol"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 14, name: "Paracetamol + Tylenol (international naming)", drugs: ["Paracetamol", "Tylenol"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 15, name: "Advil + Motrin (duplicate ibuprofen)", drugs: ["Advil", "Motrin"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 16, name: "Coumadin + Warfarin (brand + generic duplicate)", drugs: ["Coumadin", "Warfarin"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 17, name: "Aleve + Naproxen (brand + generic duplicate)", drugs: ["Aleve", "Naproxen"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+  { id: 18, name: "Excedrin + NyQuil", drugs: ["Excedrin", "NyQuil"], expectedMinSeverity: "CRITICAL", expectedAlertType: "DUPLICATE_INGREDIENT" },
+
+  // --- CRITICAL CARDIAC / CNS / TOXICITY CONFLICTS (19-32) ---
+  { id: 19, name: "Sildenafil + Nitroglycerin (fatal hypotension)", drugs: ["Sildenafil", "Nitroglycerin"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 20, name: "Sertraline + Tramadol (serotonin syndrome)", drugs: ["Sertraline", "Tramadol"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 21, name: "Fluoxetine + Tramadol (serotonin syndrome)", drugs: ["Fluoxetine", "Tramadol"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 22, name: "Sertraline + NyQuil (DXM serotonin syndrome)", drugs: ["Sertraline", "NyQuil"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 23, name: "Fluoxetine + DayQuil (DXM serotonin syndrome)", drugs: ["Fluoxetine", "DayQuil"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 24, name: "Clopidogrel + Omeprazole (blocked antiplatelet)", drugs: ["Clopidogrel", "Omeprazole"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 25, name: "Lisinopril + Spironolactone (hyperkalemia)", drugs: ["Lisinopril", "Spironolactone"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 26, name: "Lisinopril + Potassium (hyperkalemia)", drugs: ["Lisinopril", "Potassium"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 27, name: "Losartan + Spironolactone (hyperkalemia)", drugs: ["Losartan", "Spironolactone"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 28, name: "Simvastatin + Clarithromycin (rhabdomyolysis)", drugs: ["Simvastatin", "Clarithromycin"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 29, name: "Digoxin + Amiodarone (digoxin toxicity)", drugs: ["Digoxin", "Amiodarone"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 30, name: "Methotrexate + Ibuprofen (MTX toxicity)", drugs: ["Methotrexate", "Ibuprofen"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 31, name: "Lithium + Ibuprofen (lithium toxicity)", drugs: ["Lithium", "Ibuprofen"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+  { id: 32, name: "Percocet + Benadryl (CNS respiratory depression)", drugs: ["Percocet", "Benadryl"], expectedMinSeverity: "CRITICAL", expectedAlertType: "INTERACTION" },
+
+  // --- CAUTION & TIMING / ABSORPTION CONFLICTS (33-40) ---
+  { id: 33, name: "Lisinopril + Ibuprofen (renal strain)", drugs: ["Lisinopril", "Ibuprofen"], expectedMinSeverity: "CAUTION", expectedAlertType: "INTERACTION" },
+  { id: 34, name: "Losartan + Naproxen (renal strain)", drugs: ["Losartan", "Naproxen"], expectedMinSeverity: "CAUTION", expectedAlertType: "INTERACTION" },
+  { id: 35, name: "Ibuprofen + Naproxen (double NSAID)", drugs: ["Ibuprofen", "Naproxen"], expectedMinSeverity: "CAUTION", expectedAlertType: "INTERACTION" },
+  { id: 36, name: "Ibuprofen + Aspirin (NSAID + antiplatelet)", drugs: ["Ibuprofen", "Aspirin"], expectedMinSeverity: "CAUTION", expectedAlertType: "INTERACTION" },
+  { id: 37, name: "Levothyroxine + Tums (absorption block)", drugs: ["Levothyroxine", "Tums"], expectedMinSeverity: "CAUTION", expectedAlertType: "TIMING_CONFLICT" },
+  { id: 38, name: "Levothyroxine + Iron (absorption block)", drugs: ["Levothyroxine", "Iron"], expectedMinSeverity: "CAUTION", expectedAlertType: "TIMING_CONFLICT" },
+  { id: 39, name: "Ciprofloxacin + Calcium (chelation block)", drugs: ["Ciprofloxacin", "Calcium"], expectedMinSeverity: "CAUTION", expectedAlertType: "TIMING_CONFLICT" },
+  { id: 40, name: "Ciprofloxacin + Iron (chelation block)", drugs: ["Ciprofloxacin", "Iron"], expectedMinSeverity: "CAUTION", expectedAlertType: "TIMING_CONFLICT" },
+
+  // --- SAFE MULTI-DRUG REGIMENS — ZERO FALSE POSITIVES (41-50) ---
+  { id: 41, name: "Metformin + Atorvastatin", drugs: ["Metformin", "Atorvastatin"], expectedMinSeverity: "SAFE" },
+  { id: 42, name: "Metformin + Lisinopril", drugs: ["Metformin", "Lisinopril"], expectedMinSeverity: "SAFE" },
+  { id: 43, name: "Lisinopril + Atorvastatin + Metformin", drugs: ["Lisinopril", "Atorvastatin", "Metformin"], expectedMinSeverity: "SAFE" },
+  { id: 44, name: "Amlodipine + Atorvastatin", drugs: ["Amlodipine", "Atorvastatin"], expectedMinSeverity: "SAFE" },
+  { id: 45, name: "Levothyroxine + Metformin + Atorvastatin", drugs: ["Levothyroxine", "Metformin", "Atorvastatin"], expectedMinSeverity: "SAFE" },
+  { id: 46, name: "Amoxicillin + Tylenol", drugs: ["Amoxicillin", "Tylenol"], expectedMinSeverity: "SAFE" },
+  { id: 47, name: "Omeprazole + Metformin", drugs: ["Omeprazole", "Metformin"], expectedMinSeverity: "SAFE" },
+  { id: 48, name: "Sertraline + Metformin", drugs: ["Sertraline", "Metformin"], expectedMinSeverity: "SAFE" },
+  { id: 49, name: "Warfarin + Metformin + Atorvastatin", drugs: ["Warfarin", "Metformin", "Atorvastatin"], expectedMinSeverity: "SAFE" },
+  { id: 50, name: "Amlodipine + Losartan + Metformin", drugs: ["Amlodipine", "Losartan", "Metformin"], expectedMinSeverity: "SAFE" },
+];
+
+describe("ClearRx 50-Case Clinical Safety Floor Benchmark", () => {
+  it("enforces escalate-only severity monotonicity (never downgrades)", () => {
+    expect(escalateSeverity("SAFE", "CAUTION")).toBe("CAUTION");
+    expect(escalateSeverity("CAUTION", "CRITICAL")).toBe("CRITICAL");
+    expect(escalateSeverity("CRITICAL", "SAFE")).toBe("CRITICAL");
+    expect(escalateSeverity("CRITICAL", "CAUTION")).toBe("CRITICAL");
+  });
+
+  it("auto-shifts Calcium to midday when paired with morning Levothyroxine", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "1", rawName: "Levothyroxine" }, { liveApi: false }),
+      normalizeAndEnrichDrug({ id: "2", rawName: "Calcium" }, { liveApi: false }),
+    ]);
+    const { alerts } = runDeterministicSafetyFloor(drugs);
+    const schedule = build24HourSchedule(drugs, alerts);
+    const levo = schedule.find((s) => s.drugId === "1");
+    const calc = schedule.find((s) => s.drugId === "2");
+    expect(levo?.slot).toBe("morning");
+    expect(calc?.slot).toBe("midday");
+  });
+
+  for (const tc of BENCHMARK_CASES) {
+    it(`Case #${tc.id}: ${tc.name} -> ${tc.expectedMinSeverity}`, async () => {
+      const normalized = await Promise.all(
+        tc.drugs.map((name, i) =>
+          normalizeAndEnrichDrug({ id: `d-${i}`, rawName: name }, { liveApi: false })
+        )
+      );
+      const { overallSeverity, alerts } = runDeterministicSafetyFloor(normalized);
+      expect(overallSeverity).toBe(tc.expectedMinSeverity);
+
+      if (tc.expectedAlertType) {
+        expect(alerts.some((a) => a.type === tc.expectedAlertType)).toBe(true);
+      }
+    });
+  }
+});

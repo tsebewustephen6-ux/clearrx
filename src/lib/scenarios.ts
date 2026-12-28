@@ -1,0 +1,134 @@
+import { PatientScenario } from "./types";
+
+export const PATIENT_SCENARIOS: PatientScenario[] = [
+  {
+    id: "warfarin-elderly",
+    label: "Blood Thinner + Everyday Painkiller",
+    subtitle: "Elderly patient on Warfarin — test adding OTC Ibuprofen or Aspirin",
+    badge: "CRITICAL DEMO",
+    badgeTone: "critical",
+    patientContext:
+      "68-year-old discharged on daily Warfarin (blood thinner) and Lisinopril. Caregiver checks if grabbing OTC Ibuprofen at the pharmacy for knee pain is safe.",
+    medications: [
+      {
+        id: "rx-warfarin",
+        rawName: "Warfarin",
+        dose: "5 mg",
+        frequency: "Once daily in the evening",
+        isOtc: false,
+      },
+      {
+        id: "rx-lisinopril",
+        rawName: "Lisinopril",
+        dose: "10 mg",
+        frequency: "Once daily in the morning",
+        isOtc: false,
+      },
+      {
+        id: "otc-ibuprofen",
+        rawName: "Ibuprofen",
+        dose: "400 mg",
+        frequency: "As needed (PRN) with food",
+        isOtc: true,
+      },
+    ],
+    suggestedOtcToTest: ["Aspirin", "NyQuil", "Tums", "Tylenol"],
+  },
+  {
+    id: "hidden-acetaminophen",
+    label: "Hidden Double Acetaminophen",
+    subtitle: "Post-surgery Percocet + OTC NyQuil / Tylenol liver overdose trap",
+    badge: "LIVER OVERDOSE",
+    badgeTone: "critical",
+    patientContext:
+      "Post-dental-surgery patient prescribed Percocet (contains hidden Acetaminophen 325mg) who takes OTC NyQuil at night for a cold without realizing both contain Acetaminophen + sedatives.",
+    medications: [
+      {
+        id: "rx-percocet",
+        rawName: "Percocet",
+        dose: "5 mg / 325 mg",
+        frequency: "Every 6 hours as needed",
+        isOtc: false,
+      },
+      {
+        id: "otc-nyquil",
+        rawName: "NyQuil",
+        dose: "30 mL (650 mg Acetaminophen)",
+        frequency: "At bedtime as needed",
+        isOtc: true,
+      },
+    ],
+    suggestedOtcToTest: ["Tylenol", "Ibuprofen", "Benadryl", "Aspirin"],
+  },
+  {
+    id: "thyroid-spacing",
+    label: "Multi-Drug Daily Schedule + Timing Fix",
+    subtitle: "Levothyroxine + Metformin + Atorvastatin + Calcium spacing",
+    badge: "AUTO-SCHEDULED",
+    badgeTone: "caution",
+    patientContext:
+      "Patient managing thyroid, diabetes, and cholesterol prescriptions plus daily Calcium. ClearRx catches the absorption conflict and auto-spaces Calcium 4+ hours away from Levothyroxine.",
+    medications: [
+      {
+        id: "rx-levothyroxine",
+        rawName: "Levothyroxine",
+        dose: "50 mcg",
+        frequency: "Once daily on an empty stomach",
+        isOtc: false,
+      },
+      {
+        id: "rx-metformin",
+        rawName: "Metformin",
+        dose: "500 mg",
+        frequency: "Twice daily (BID) with meals",
+        isOtc: false,
+      },
+      {
+        id: "rx-atorvastatin",
+        rawName: "Atorvastatin",
+        dose: "20 mg",
+        frequency: "Once daily at bedtime",
+        isOtc: false,
+      },
+      {
+        id: "otc-calcium",
+        rawName: "Calcium Carbonate",
+        dose: "600 mg",
+        frequency: "Once daily with lunch",
+        isOtc: true,
+      },
+    ],
+    suggestedOtcToTest: ["Ibuprofen", "Tums", "Iron", "Aspirin"],
+  },
+];
+
+export const COMMON_OTC_CHIPS = [
+  { name: "Ibuprofen", dose: "400 mg", frequency: "As needed (PRN) with food" },
+  { name: "NyQuil", dose: "30 mL", frequency: "At bedtime as needed" },
+  { name: "Aspirin", dose: "81 mg", frequency: "Once daily in the morning" },
+  { name: "Tylenol", dose: "500 mg", frequency: "Every 6 hours as needed" },
+  { name: "Tums", dose: "1000 mg", frequency: "As needed after meals" },
+  { name: "Benadryl", dose: "25 mg", frequency: "At bedtime as needed" },
+  { name: "Omeprazole", dose: "20 mg", frequency: "Once daily before breakfast" },
+];
+
+export const CLINICAL_CITATIONS = [
+  {
+    org: "World Health Organization (WHO)",
+    title: "Medication Without Harm — Global Patient Safety Challenge",
+    stat: "Unsafe medication practices and errors cost an estimated $42 billion USD annually worldwide and are a leading cause of avoidable harm in healthcare systems.",
+    url: "https://www.who.int/initiatives/medication-without-harm",
+  },
+  {
+    org: "U.S. Centers for Disease Control & Prevention (CDC)",
+    title: "Medication Safety Program — Adverse Drug Events",
+    stat: "Adverse drug events cause roughly 1.3 million emergency department visits and 350,000 hospitalizations each year in the US alone—with blood thinners, diabetes meds, and opioids driving the majority of elderly ER visits.",
+    url: "https://www.cdc.gov/medication-safety/about/index.html",
+  },
+  {
+    org: "NIH National Library of Medicine & OpenFDA",
+    title: "RxNorm Normalization + OpenFDA Official Drug Labeling",
+    stat: "ClearRx uses NIH RxNorm strictly for active-ingredient normalization (since NIH discontinued its legacy interaction endpoint in 2024) paired with live OpenFDA Drug Label warnings and an escalate-only deterministic safety engine.",
+    url: "https://open.fda.gov/apis/drug/label/",
+  },
+];

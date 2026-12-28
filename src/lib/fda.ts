@@ -1,0 +1,561 @@
+import { MedicationInput, NormalizedDrug } from "./types";
+
+interface KnownDrugEntry {
+  canonicalName: string;
+  activeIngredients: string[];
+  drugClass: string;
+  defaultDose: string;
+  defaultFrequency: string;
+  fdaFallbackWarning?: string;
+  fdaFallbackInteraction?: string;
+}
+
+/**
+ * Curated active-ingredient normalization dictionary for common brand, combination,
+ * and OTC medications. Used alongside live NIH RxNorm normalization so multi-ingredient
+ * brands (e.g., Percocet, NyQuil, Excedrin) always resolve accurately even if external APIs throttle.
+ */
+export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
+  warfarin: {
+    canonicalName: "Warfarin",
+    activeIngredients: ["warfarin"],
+    drugClass: "Anticoagulant (Blood Thinner)",
+    defaultDose: "5 mg",
+    defaultFrequency: "Once daily in the evening",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: Warfarin sodium can cause major or fatal bleeding. Perform regular INR monitoring.",
+    fdaFallbackInteraction:
+      "Concomitant use with NSAIDs (ibuprofen, naproxen), aspirin, or antiplatelets markedly increases serious GI bleeding risk.",
+  },
+  coumadin: {
+    canonicalName: "Coumadin (Warfarin)",
+    activeIngredients: ["warfarin"],
+    drugClass: "Anticoagulant (Blood Thinner)",
+    defaultDose: "5 mg",
+    defaultFrequency: "Once daily in the evening",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: Warfarin sodium can cause major or fatal bleeding.",
+  },
+  ibuprofen: {
+    canonicalName: "Ibuprofen",
+    activeIngredients: ["ibuprofen"],
+    drugClass: "NSAID Pain Reliever",
+    defaultDose: "400 mg",
+    defaultFrequency: "As needed (PRN) with food",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: NSAIDs cause increased risk of serious cardiovascular thrombotic events and serious GI bleeding/ulceration.",
+  },
+  advil: {
+    canonicalName: "Advil (Ibuprofen)",
+    activeIngredients: ["ibuprofen"],
+    drugClass: "NSAID Pain Reliever",
+    defaultDose: "200 mg",
+    defaultFrequency: "As needed with food",
+  },
+  motrin: {
+    canonicalName: "Motrin (Ibuprofen)",
+    activeIngredients: ["ibuprofen"],
+    drugClass: "NSAID Pain Reliever",
+    defaultDose: "400 mg",
+    defaultFrequency: "As needed with food",
+  },
+  naproxen: {
+    canonicalName: "Naproxen",
+    activeIngredients: ["naproxen"],
+    drugClass: "NSAID Pain Reliever",
+    defaultDose: "500 mg",
+    defaultFrequency: "Twice daily (BID) with food",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: NSAIDs increase risk of serious GI bleeding and cardiovascular events.",
+  },
+  aleve: {
+    canonicalName: "Aleve (Naproxen)",
+    activeIngredients: ["naproxen"],
+    drugClass: "NSAID Pain Reliever",
+    defaultDose: "220 mg",
+    defaultFrequency: "Every 12 hours with food",
+  },
+  aspirin: {
+    canonicalName: "Aspirin",
+    activeIngredients: ["aspirin"],
+    drugClass: "Antiplatelet / NSAID",
+    defaultDose: "81 mg",
+    defaultFrequency: "Once daily in the morning",
+    fdaFallbackInteraction:
+      "Increases bleeding risk when combined with anticoagulants (warfarin, apixaban) or other NSAIDs.",
+  },
+  percocet: {
+    canonicalName: "Percocet (Oxycodone / Acetaminophen)",
+    activeIngredients: ["oxycodone", "acetaminophen"],
+    drugClass: "Opioid + Acetaminophen Analgesic",
+    defaultDose: "5 mg / 325 mg",
+    defaultFrequency: "Every 6 hours as needed for pain",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: Contains Acetaminophen — associated with acute liver failure, sometimes resulting in liver transplant and death, especially when exceeding 4,000 mg/day.",
+  },
+  vicodin: {
+    canonicalName: "Vicodin (Hydrocodone / Acetaminophen)",
+    activeIngredients: ["hydrocodone", "acetaminophen"],
+    drugClass: "Opioid + Acetaminophen Analgesic",
+    defaultDose: "5 mg / 300 mg",
+    defaultFrequency: "Every 6 hours as needed",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: Hepatotoxicity risk from Acetaminophen; avoid combining with other acetaminophen-containing drugs.",
+  },
+  tylenol: {
+    canonicalName: "Tylenol Extra Strength (Acetaminophen)",
+    activeIngredients: ["acetaminophen"],
+    drugClass: "Analgesic / Antipyretic",
+    defaultDose: "500 mg",
+    defaultFrequency: "Every 6 hours as needed",
+    fdaFallbackWarning:
+      "FDA Liver Warning: Severe liver damage may occur if you take more than 4,000 mg of acetaminophen in 24 hours or take with other drugs containing acetaminophen.",
+  },
+  acetaminophen: {
+    canonicalName: "Acetaminophen",
+    activeIngredients: ["acetaminophen"],
+    drugClass: "Analgesic / Antipyretic",
+    defaultDose: "500 mg",
+    defaultFrequency: "Every 6 hours as needed",
+    fdaFallbackWarning:
+      "FDA Liver Warning: Do not combine with other products containing acetaminophen/paracetamol.",
+  },
+  paracetamol: {
+    canonicalName: "Paracetamol (Acetaminophen)",
+    activeIngredients: ["acetaminophen"],
+    drugClass: "Analgesic / Antipyretic",
+    defaultDose: "500 mg",
+    defaultFrequency: "Every 6 hours as needed",
+  },
+  nyquil: {
+    canonicalName: "NyQuil Cold & Flu",
+    activeIngredients: ["acetaminophen", "dextromethorphan", "doxylamine"],
+    drugClass: "Multi-Symptom OTC Cold Medicine",
+    defaultDose: "30 mL (650 mg Acetaminophen)",
+    defaultFrequency: "At bedtime as needed",
+    fdaFallbackWarning:
+      "Contains Acetaminophen (650 mg per dose) and Dextromethorphan. Do not use with other acetaminophen products or serotonergic antidepressants without medical guidance.",
+  },
+  dayquil: {
+    canonicalName: "DayQuil Cold & Flu",
+    activeIngredients: ["acetaminophen", "dextromethorphan", "phenylephrine"],
+    drugClass: "Multi-Symptom OTC Cold Medicine",
+    defaultDose: "2 LiquiCaps",
+    defaultFrequency: "Every 4 hours as needed",
+  },
+  excedrin: {
+    canonicalName: "Excedrin Extra Strength",
+    activeIngredients: ["acetaminophen", "aspirin", "caffeine"],
+    drugClass: "Combination Pain Reliever",
+    defaultDose: "2 tablets",
+    defaultFrequency: "Every 6 hours as needed",
+  },
+  lisinopril: {
+    canonicalName: "Lisinopril",
+    activeIngredients: ["lisinopril"],
+    drugClass: "ACE Inhibitor (Blood Pressure)",
+    defaultDose: "10 mg",
+    defaultFrequency: "Once daily in the morning",
+    fdaFallbackInteraction:
+      "Coadministration with potassium supplements or spironolactone can cause hyperkalemia; NSAIDs may reduce antihypertensive effect and impair renal function.",
+  },
+  spironolactone: {
+    canonicalName: "Spironolactone",
+    activeIngredients: ["spironolactone"],
+    drugClass: "Potassium-Sparing Diuretic",
+    defaultDose: "25 mg",
+    defaultFrequency: "Once daily in the morning",
+    fdaFallbackInteraction:
+      "Monitor serum potassium closely when combined with ACE inhibitors (lisinopril) or ARBs (losartan).",
+  },
+  metformin: {
+    canonicalName: "Metformin",
+    activeIngredients: ["metformin"],
+    drugClass: "Antidiabetic (Biguanide)",
+    defaultDose: "500 mg",
+    defaultFrequency: "Twice daily (BID) with meals",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: Lactic acidosis is a rare but serious complication; take with meals to reduce stomach upset.",
+  },
+  atorvastatin: {
+    canonicalName: "Atorvastatin",
+    activeIngredients: ["atorvastatin"],
+    drugClass: "Statin (Cholesterol)",
+    defaultDose: "20 mg",
+    defaultFrequency: "Once daily at bedtime",
+  },
+  simvastatin: {
+    canonicalName: "Simvastatin",
+    activeIngredients: ["simvastatin"],
+    drugClass: "Statin (Cholesterol)",
+    defaultDose: "40 mg",
+    defaultFrequency: "Once daily at bedtime",
+    fdaFallbackInteraction:
+      "Strong CYP3A4 inhibitors (clarithromycin, erythromycin) are contraindicated due to severe rhabdomyolysis risk.",
+  },
+  clarithromycin: {
+    canonicalName: "Clarithromycin",
+    activeIngredients: ["clarithromycin"],
+    drugClass: "Macrolide Antibiotic",
+    defaultDose: "500 mg",
+    defaultFrequency: "Twice daily (BID)",
+  },
+  sertraline: {
+    canonicalName: "Sertraline (Zoloft)",
+    activeIngredients: ["sertraline"],
+    drugClass: "SSRI Antidepressant",
+    defaultDose: "50 mg",
+    defaultFrequency: "Once daily in the morning",
+    fdaFallbackInteraction:
+      "Combining with other serotonergic agents (tramadol, dextromethorphan, MAOIs) increases risk of potentially life-threatening Serotonin Syndrome.",
+  },
+  fluoxetine: {
+    canonicalName: "Fluoxetine (Prozac)",
+    activeIngredients: ["fluoxetine"],
+    drugClass: "SSRI Antidepressant",
+    defaultDose: "20 mg",
+    defaultFrequency: "Once daily in the morning",
+  },
+  tramadol: {
+    canonicalName: "Tramadol",
+    activeIngredients: ["tramadol"],
+    drugClass: "Opioid Analgesic",
+    defaultDose: "50 mg",
+    defaultFrequency: "Every 6 hours as needed",
+    fdaFallbackWarning:
+      "Increases risk of Serotonin Syndrome and seizures when combined with SSRIs/SNRIs.",
+  },
+  clopidogrel: {
+    canonicalName: "Clopidogrel (Plavix)",
+    activeIngredients: ["clopidogrel"],
+    drugClass: "Antiplatelet",
+    defaultDose: "75 mg",
+    defaultFrequency: "Once daily in the morning",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: Avoid concomitant use with omeprazole or esomeprazole, which significantly reduce clopidogrel's antiplatelet activity.",
+  },
+  omeprazole: {
+    canonicalName: "Omeprazole (Prilosec)",
+    activeIngredients: ["omeprazole"],
+    drugClass: "Proton Pump Inhibitor (Acid Reflux)",
+    defaultDose: "20 mg",
+    defaultFrequency: "Once daily before breakfast",
+  },
+  sildenafil: {
+    canonicalName: "Sildenafil",
+    activeIngredients: ["sildenafil"],
+    drugClass: "PDE5 Inhibitor",
+    defaultDose: "50 mg",
+    defaultFrequency: "As needed",
+    fdaFallbackInteraction:
+      "Contraindicated with organic nitrates (nitroglycerin, isosorbide) due to severe, potentially fatal drop in blood pressure.",
+  },
+  nitroglycerin: {
+    canonicalName: "Nitroglycerin",
+    activeIngredients: ["nitroglycerin"],
+    drugClass: "Nitrate Vasodilator",
+    defaultDose: "0.4 mg",
+    defaultFrequency: "As needed for chest pain",
+  },
+  levothyroxine: {
+    canonicalName: "Levothyroxine",
+    activeIngredients: ["levothyroxine"],
+    drugClass: "Thyroid Hormone",
+    defaultDose: "50 mcg",
+    defaultFrequency: "Once daily on an empty stomach (30-60 min before breakfast)",
+    fdaFallbackInteraction:
+      "Calcium carbonate, iron supplements, and antacids bind levothyroxine in the gut and block absorption. Separate by at least 4 hours.",
+  },
+  tums: {
+    canonicalName: "Tums (Calcium Carbonate Antacid)",
+    activeIngredients: ["calcium carbonate"],
+    drugClass: "OTC Antacid / Calcium",
+    defaultDose: "1000 mg",
+    defaultFrequency: "As needed after meals",
+  },
+  calcium: {
+    canonicalName: "Calcium Carbonate",
+    activeIngredients: ["calcium carbonate"],
+    drugClass: "Mineral Supplement / Antacid",
+    defaultDose: "600 mg",
+    defaultFrequency: "Once daily with lunch",
+  },
+  iron: {
+    canonicalName: "Ferrous Sulfate (Iron)",
+    activeIngredients: ["iron"],
+    drugClass: "Iron Supplement",
+    defaultDose: "325 mg",
+    defaultFrequency: "Once daily at midday",
+  },
+  ciprofloxacin: {
+    canonicalName: "Ciprofloxacin",
+    activeIngredients: ["ciprofloxacin"],
+    drugClass: "Fluoroquinolone Antibiotic",
+    defaultDose: "500 mg",
+    defaultFrequency: "Twice daily (BID)",
+    fdaFallbackInteraction:
+      "Antacids containing calcium, magnesium, or aluminum and iron supplements dramatically reduce ciprofloxacin absorption.",
+  },
+  apixaban: {
+    canonicalName: "Apixaban (Eliquis)",
+    activeIngredients: ["apixaban"],
+    drugClass: "Direct Oral Anticoagulant (Blood Thinner)",
+    defaultDose: "5 mg",
+    defaultFrequency: "Twice daily (BID)",
+    fdaFallbackWarning:
+      "FDA Boxed Warning: Increases bleeding risk, especially when combined with NSAIDs or antiplatelets.",
+  },
+  amoxicillin: {
+    canonicalName: "Amoxicillin",
+    activeIngredients: ["amoxicillin"],
+    drugClass: "Penicillin Antibiotic",
+    defaultDose: "500 mg",
+    defaultFrequency: "Three times daily (TID)",
+  },
+  losartan: {
+    canonicalName: "Losartan",
+    activeIngredients: ["losartan"],
+    drugClass: "ARB (Blood Pressure)",
+    defaultDose: "50 mg",
+    defaultFrequency: "Once daily in the morning",
+  },
+  amlodipine: {
+    canonicalName: "Amlodipine",
+    activeIngredients: ["amlodipine"],
+    drugClass: "Calcium Channel Blocker (Blood Pressure)",
+    defaultDose: "5 mg",
+    defaultFrequency: "Once daily in the morning",
+  },
+  potassium: {
+    canonicalName: "Potassium Chloride",
+    activeIngredients: ["potassium"],
+    drugClass: "Electrolyte Supplement",
+    defaultDose: "20 mEq",
+    defaultFrequency: "Once daily with food",
+  },
+  digoxin: {
+    canonicalName: "Digoxin",
+    activeIngredients: ["digoxin"],
+    drugClass: "Cardiac Glycoside",
+    defaultDose: "0.125 mg",
+    defaultFrequency: "Once daily in the morning",
+  },
+  amiodarone: {
+    canonicalName: "Amiodarone",
+    activeIngredients: ["amiodarone"],
+    drugClass: "Antiarrhythmic",
+    defaultDose: "200 mg",
+    defaultFrequency: "Once daily",
+  },
+  lithium: {
+    canonicalName: "Lithium",
+    activeIngredients: ["lithium"],
+    drugClass: "Mood Stabilizer",
+    defaultDose: "300 mg",
+    defaultFrequency: "Twice daily (BID) with food",
+  },
+  methotrexate: {
+    canonicalName: "Methotrexate",
+    activeIngredients: ["methotrexate"],
+    drugClass: "Immunosuppressant / DMARD",
+    defaultDose: "15 mg",
+    defaultFrequency: "Once WEEKLY",
+  },
+  diphenhydramine: {
+    canonicalName: "Benadryl (Diphenhydramine)",
+    activeIngredients: ["diphenhydramine"],
+    drugClass: "Sedating Antihistamine (OTC)",
+    defaultDose: "25 mg",
+    defaultFrequency: "At bedtime as needed",
+  },
+  benadryl: {
+    canonicalName: "Benadryl (Diphenhydramine)",
+    activeIngredients: ["diphenhydramine"],
+    drugClass: "Sedating Antihistamine (OTC)",
+    defaultDose: "25 mg",
+    defaultFrequency: "At bedtime as needed",
+  },
+};
+
+export function decodeMedicalShorthand(freq?: string): string {
+  if (!freq) return "Once a day";
+  const f = freq.trim();
+  const upper = f.toUpperCase();
+  if (upper.includes("BID") || upper.includes("TWICE")) return "2 times a day (morning & evening)";
+  if (upper.includes("TID") || upper.includes("THREE")) return "3 times a day (morning, midday & evening)";
+  if (upper.includes("QID") || upper.includes("FOUR")) return "4 times a day";
+  if (upper.includes("QHS") || upper.includes("BEDTIME")) return "Once a day at bedtime";
+  if (upper.includes("PRN") || upper.includes("AS NEEDED")) return "Only when needed";
+  if (upper.includes("WEEKLY")) return "Once a week (NOT daily)";
+  if (upper.includes("EMPTY STOMACH")) return "Once every morning before eating";
+  if (upper.includes("MORNING")) return "Once every morning";
+  if (upper.includes("EVENING")) return "Once every evening";
+  return f;
+}
+
+function cleanLookupKey(rawName: string): string {
+  return rawName
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, "")
+    .replace(/\b\d+(\.\d+)?\s*(mg|mcg|ml|g|meq|%)\b/gi, "")
+    .replace(/[^a-z\s]/g, " ")
+    .trim()
+    .split(/\s+/)[0] || rawName.toLowerCase().trim();
+}
+
+function findKnownEntry(rawName: string): KnownDrugEntry | null {
+  const lower = rawName.toLowerCase();
+  for (const [key, entry] of Object.entries(KNOWN_DRUG_MAP)) {
+    if (lower.includes(key)) {
+      return entry;
+    }
+  }
+  const firstWord = cleanLookupKey(rawName);
+  return KNOWN_DRUG_MAP[firstWord] ?? null;
+}
+
+async function fetchWithTimeout(url: string, timeoutMs = 4000): Promise<Response | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    return res.ok ? res : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Live NIH RxNorm normalization (Note: only name/RxCUI/active-ingredient lookup;
+ * NIH discontinued its interaction endpoint in 2024, so interactions use OpenFDA + our Safety Floor).
+ */
+async function lookupRxNorm(drugQuery: string): Promise<{ rxcui: string | null; ingredients: string[] }> {
+  const encoded = encodeURIComponent(drugQuery);
+  const res = await fetchWithTimeout(
+    `https://rxnav.nlm.nih.gov/REST/rxcui.json?name=${encoded}&search=2`,
+    3500
+  );
+  if (!res) return { rxcui: null, ingredients: [] };
+
+  try {
+    const data = await res.json();
+    const rxcui: string | null = data?.idGroup?.rxnormId?.[0] ?? null;
+    if (!rxcui) return { rxcui: null, ingredients: [] };
+
+    const relRes = await fetchWithTimeout(
+      `https://rxnav.nlm.nih.gov/REST/rxcui/${rxcui}/related.json?tty=IN`,
+      3500
+    );
+    if (!relRes) return { rxcui, ingredients: [] };
+
+    const relData = await relRes.json();
+    const groups = relData?.relatedGroup?.conceptGroup ?? [];
+    const ingredients: string[] = [];
+    for (const group of groups) {
+      for (const prop of group?.conceptProperties ?? []) {
+        if (prop?.name) ingredients.push(String(prop.name).toLowerCase());
+      }
+    }
+    return { rxcui, ingredients };
+  } catch {
+    return { rxcui: null, ingredients: [] };
+  }
+}
+
+/**
+ * Live OpenFDA Official Drug Labeling API lookup.
+ */
+async function lookupOpenFdaLabel(
+  ingredientOrName: string
+): Promise<{
+  boxedWarning?: string;
+  interactionsSnippet?: string;
+  contraindicationsSnippet?: string;
+  sourceUrl?: string;
+  fetchedLive: boolean;
+}> {
+  const cleanTerm = ingredientOrName.replace(/[^a-zA-Z0-9\s-]/g, "").trim();
+  const query = encodeURIComponent(`openfda.generic_name:"${cleanTerm}"+OR+openfda.brand_name:"${cleanTerm}"`);
+  const url = `https://api.fda.gov/drug/label.json?search=${query}&limit=1`;
+  const res = await fetchWithTimeout(url, 4000);
+  if (!res) return { fetchedLive: false };
+
+  try {
+    const data = await res.json();
+    const label = data?.results?.[0];
+    if (!label) return { fetchedLive: false };
+
+    const trim = (arr?: string[]) =>
+      arr?.[0] ? arr[0].replace(/\s+/g, " ").trim().slice(0, 340) + (arr[0].length > 340 ? "…" : "") : undefined;
+
+    return {
+      boxedWarning: trim(label.boxed_warning),
+      interactionsSnippet: trim(label.drug_interactions),
+      contraindicationsSnippet: trim(label.contraindications),
+      sourceUrl: `https://api.fda.gov/drug/label.json?search=openfda.generic_name:"${encodeURIComponent(cleanTerm)}"&limit=1`,
+      fetchedLive: true,
+    };
+  } catch {
+    return { fetchedLive: false };
+  }
+}
+
+export async function normalizeAndEnrichDrug(
+  input: MedicationInput,
+  options: { liveApi?: boolean } = { liveApi: true }
+): Promise<NormalizedDrug> {
+  const known = findKnownEntry(input.rawName);
+  const baseQuery = known?.activeIngredients[0] ?? cleanLookupKey(input.rawName);
+
+  let rxcui: string | null = null;
+  let liveIngredients: string[] = [];
+  let fdaData: NormalizedDrug["fdaWarnings"] = {
+    boxedWarning: known?.fdaFallbackWarning,
+    interactionsSnippet: known?.fdaFallbackInteraction,
+    fetchedLive: false,
+  };
+
+  if (options.liveApi !== false) {
+    const [rx, fda] = await Promise.all([
+      lookupRxNorm(cleanLookupKey(input.rawName)),
+      lookupOpenFdaLabel(baseQuery),
+    ]);
+    rxcui = rx.rxcui;
+    liveIngredients = rx.ingredients;
+    if (fda.fetchedLive) {
+      fdaData = {
+        boxedWarning: fda.boxedWarning ?? known?.fdaFallbackWarning,
+        interactionsSnippet: fda.interactionsSnippet ?? known?.fdaFallbackInteraction,
+        contraindicationsSnippet: fda.contraindicationsSnippet,
+        sourceUrl: fda.sourceUrl,
+        fetchedLive: true,
+      };
+    }
+  }
+
+  const activeIngredients = Array.from(
+    new Set(
+      (known?.activeIngredients?.length ? known.activeIngredients : liveIngredients.length ? liveIngredients : [baseQuery]).map(
+        (x) => x.toLowerCase().trim()
+      )
+    )
+  );
+
+  const frequency = input.frequency?.trim() || known?.defaultFrequency || "Once daily";
+
+  return {
+    id: input.id,
+    rawName: input.rawName,
+    normalizedName: known?.canonicalName ?? input.rawName.trim(),
+    rxcui,
+    activeIngredients,
+    drugClass: known?.drugClass ?? (input.isOtc ? "Over-the-Counter (OTC)" : "Prescription Medication"),
+    dose: input.dose?.trim() || known?.defaultDose || "As prescribed",
+    frequency,
+    plainFrequency: decodeMedicalShorthand(frequency),
+    isOtc: Boolean(input.isOtc),
+    fdaWarnings: fdaData,
+  };
+}

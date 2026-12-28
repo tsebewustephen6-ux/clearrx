@@ -19,11 +19,11 @@ import {
   Plus,
   Printer,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
   Stethoscope,
   Volume2,
 } from "lucide-react";
+import { ClearRxLogo } from "@/components/ClearRxLogo";
 import { OtcSafetyGraph } from "@/components/OtcSafetyGraph";
 import { PatientPictogramView } from "@/components/PatientPictogramView";
 import {
@@ -279,54 +279,56 @@ export function ClearRxWorkspace() {
         mode === "patient" ? "bg-[#F7F5F0]" : "bg-[#F6F8FA]"
       }`}
     >
-      {/* Top Clinical Navigation Bar */}
+      {/* Executive Minimal Clinical Navigation Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0] no-print">
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shadow-xs">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
+        <div className="max-w-[1260px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <ClearRxLogo className="h-9 w-9 shrink-0 shadow-xs" />
+            <div className="leading-tight">
               <div className="flex items-center gap-2">
-                <span className="font-display text-[19px] font-bold tracking-tight text-[#0F172A]">
-                  ClearRx
-                </span>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
-                  NIH RxNorm + OpenFDA
+                <span className="font-display text-[19px] font-bold tracking-[-0.025em] text-[#0F172A]">
+                  Clear<span className="text-[#2563EB]">Rx</span>
                 </span>
               </div>
-              <p className="text-[11px] text-[#64748B] hidden md:block">
-                Deterministic Medication Safety & Low-Literacy Caregiver Handoff
+              <p className="text-[11px] font-medium text-[#64748B] hidden sm:block">
+                Medication Safety & Low-Literacy Caregiver Handoff
               </p>
             </div>
           </div>
 
           {/* Caregiver Clinical View vs. 1-Tap Patient Pictogram View */}
-          <div className="inline-flex rounded-full bg-[#F1F5F9] p-1 border border-[#E2E8F0]">
-            <button
-              type="button"
-              onClick={() => setMode("caregiver")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
-                mode === "caregiver"
-                  ? "bg-white text-[#0F172A] shadow-xs"
-                  : "text-[#475569] hover:text-[#0F172A]"
-              }`}
-            >
-              <Stethoscope className="h-3.5 w-3.5 text-[#2563EB]" />
-              <span>Caregiver / Clinical</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("patient")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
-                mode === "patient"
-                  ? "bg-[#2563EB] text-white shadow-xs"
-                  : "text-[#475569] hover:text-[#0F172A]"
-              }`}
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>Patient Pictogram + Voice</span>
-            </button>
+          <div className="flex items-center gap-3">
+            <div className="hidden lg:inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-full px-3 py-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
+              <span>Live NIH RxNorm & OpenFDA</span>
+            </div>
+
+            <div className="inline-flex rounded-full bg-[#F1F5F9] p-1 border border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => setMode("caregiver")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                  mode === "caregiver"
+                    ? "bg-white text-[#0F172A] shadow-xs"
+                    : "text-[#475569] hover:text-[#0F172A]"
+                }`}
+              >
+                <Stethoscope className="h-3.5 w-3.5 text-[#2563EB]" />
+                <span>Caregiver / Clinical</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("patient")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                  mode === "patient"
+                    ? "bg-[#2563EB] text-white shadow-xs"
+                    : "text-[#475569] hover:text-[#0F172A]"
+                }`}
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                <span>Patient Pictogram + Voice</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -385,43 +387,41 @@ export function ClearRxWorkspace() {
             </div>
           </div>
 
-          {/* 3 One-Click Realistic Clinical Scenarios */}
-          <div className="grid gap-3 md:grid-cols-3">
-            {PATIENT_SCENARIOS.map((sc) => {
-              const isActive = activeScenarioId === sc.id;
-              const badgeStyles =
-                sc.badgeTone === "critical"
-                  ? "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
-                  : "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]";
+          {/* Sleek Segmented Clinical Scenario Switcher Bar (Zero chunky card clutter) */}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-[#E2E8F0] p-1.5 shadow-2xs">
+            <span className="px-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#64748B]">
+              Demo Cases
+            </span>
+            <div className="flex flex-wrap flex-1 gap-1.5">
+              {PATIENT_SCENARIOS.map((sc) => {
+                const isActive = activeScenarioId === sc.id;
+                const dotColor =
+                  sc.badgeTone === "critical" ? "bg-[#DC2626]" : "bg-[#D97706]";
 
-              return (
-                <button
-                  key={sc.id}
-                  type="button"
-                  onClick={() => handleLoadScenario(sc.id)}
-                  className={`text-left rounded-2xl p-4 transition-all cursor-pointer border ${
-                    isActive
-                      ? "bg-[#EFF6FF] border-[#2563EB] ring-1 ring-[#2563EB]"
-                      : "bg-white border-[#E2E8F0] hover:border-[#CBD5E1]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-[0.04em] ${badgeStyles}`}>
-                      {sc.badge}
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => handleLoadScenario(sc.id)}
+                    className={`flex-1 min-w-[200px] inline-flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left transition-all cursor-pointer border ${
+                      isActive
+                        ? "bg-[#EFF6FF] border-[#2563EB] text-[#0F172A] shadow-2xs"
+                        : "bg-transparent border-transparent text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
+                      <span className="font-display text-[13px] font-semibold truncate">
+                        {sc.label}
+                      </span>
                     </span>
-                    <span className="font-mono-tabular text-[11px] font-medium text-[#64748B]">
+                    <span className="font-mono-tabular shrink-0 text-[11px] font-medium text-[#64748B]">
                       {sc.medications.length} meds
                     </span>
-                  </div>
-                  <div className="font-display text-[15px] font-bold text-[#0F172A]">
-                    {sc.label}
-                  </div>
-                  <p className="text-[12.5px] text-[#475569] mt-0.5 line-clamp-2">
-                    {sc.subtitle}
-                  </p>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
 

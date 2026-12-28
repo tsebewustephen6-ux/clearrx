@@ -203,7 +203,9 @@ export function PatientPictogramView({
             <img
               src="/images/fridge-card-spot.png"
               alt="Daily pill schedule fridge card illustration"
-              className="hidden sm:block h-24 w-24 object-contain shrink-0"
+              width={96}
+              height={104}
+              className="hidden sm:block w-[96px] h-[104px] flex-none object-contain"
             />
             <div>
               <h2 className="font-display text-[26px] sm:text-[30px] font-semibold text-[#1C1917] leading-tight">

@@ -359,13 +359,15 @@ export function ClearRxWorkspace() {
         {/* Clean Editorial Header + Quick Actions */}
         <section className="no-print space-y-3.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4 min-w-0">
+            <div className="flex items-center gap-4 min-w-0 flex-1">
               <img
                 src="/images/hero-clearrx.png"
                 alt="Caregiver and older adult organizing daily medicines with sun, meal, and moon icons"
-                className="hidden sm:block h-[84px] w-auto object-contain shrink-0 -my-1"
+                width={112}
+                height={104}
+                className="hidden sm:block w-[112px] h-[104px] flex-none object-contain"
               />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h1 className="font-display text-[25px] sm:text-[29px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
                   Check medicine conflicts & build a simple daily schedule.
                 </h1>

@@ -474,7 +474,7 @@ export function ClearRxWorkspace() {
                     type="text"
                     value={newDrugName}
                     onChange={(e) => setNewDrugName(e.target.value)}
-                    placeholder="Add any prescription or OTC drug (e.g., Warfarin, Clopidogrel, Tylenol, NyQuil)..."
+                    placeholder="Add any drug (e.g., Warfarin, Tylenol, NyQuil)..."
                     className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                   />
                   <input
@@ -546,7 +546,7 @@ export function ClearRxWorkspace() {
                       <h2 className="font-display text-[17px] font-semibold text-[#0F172A]">
                         Clinical Safety & FDA Evidence
                       </h2>
-                      <span className="font-mono-tabular text-[11px] font-semibold rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">
+                      <span className="font-mono-tabular whitespace-nowrap shrink-0 text-[11px] font-semibold rounded-md bg-[#F1F5F9] px-2.5 py-0.5 text-[#475569]">
                         ESCALATE-ONLY FLOOR
                       </span>
                     </div>
@@ -583,7 +583,7 @@ export function ClearRxWorkspace() {
                             >
                               <div className="flex items-center justify-between gap-2 mb-1">
                                 <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] ${
+                                  className={`whitespace-nowrap shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] ${
                                     isCrit
                                       ? "bg-[#DC2626] text-white"
                                       : "bg-[#D97706] text-white"

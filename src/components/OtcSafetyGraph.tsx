@@ -15,6 +15,11 @@ interface OtcSafetyGraphProps {
   isLoading: boolean;
 }
 
+function formatShortDose(dose: string): string {
+  const clean = dose.replace(/\([^)]*\)/g, "").trim();
+  return clean.length > 14 ? clean.slice(0, 13) + "…" : clean;
+}
+
 export function OtcSafetyGraph({
   drugs,
   alerts,
@@ -24,35 +29,46 @@ export function OtcSafetyGraph({
   onRemoveDrug,
   isLoading,
 }: OtcSafetyGraphProps) {
-  const width = 620;
-  const height = 390;
+  const width = 680;
+  const height = 470;
   const cx = width / 2;
-  const cy = height / 2;
+  const cy = height / 2 + 8;
 
   const rxDrugs = drugs.filter((d) => !d.isOtc);
   const otcDrugs = drugs.filter((d) => d.isOtc);
 
-  // Compute radial coordinates (JetUp concentric ring layout)
+  // Compute collision-free radial coordinates:
+  // Inner Rx ring (r=92) starts at left/lower-left angles so top ring labels stay 100% clear.
+  // Outer OTC ring (r=182) sits cleanly outside inner cards with 90px radial separation.
   const positions = new Map<string, { x: number; y: number }>();
 
   rxDrugs.forEach((drug, idx) => {
     const count = rxDrugs.length;
-    const angle = count === 1 ? -Math.PI / 2 : (idx / count) * Math.PI * 2 - Math.PI / 2;
-    const radius = count === 1 ? 0 : 92;
-    positions.set(drug.id, {
-      x: cx + Math.cos(angle) * radius,
-      y: cy + Math.sin(angle) * radius,
-    });
+    if (count === 1) {
+      positions.set(drug.id, { x: cx - 75, y: cy });
+    } else if (count === 2) {
+      const angles = [Math.PI * 0.85, Math.PI * 1.65];
+      const angle = angles[idx];
+      positions.set(drug.id, {
+        x: cx + Math.cos(angle) * 94,
+        y: cy + Math.sin(angle) * 86,
+      });
+    } else {
+      const angle = (idx / count) * Math.PI * 2 + Math.PI * 0.65;
+      positions.set(drug.id, {
+        x: cx + Math.cos(angle) * 96,
+        y: cy + Math.sin(angle) * 88,
+      });
+    }
   });
 
   otcDrugs.forEach((drug, idx) => {
     const count = otcDrugs.length;
-    const offset = Math.PI / 4;
-    const angle = (idx / Math.max(count, 1)) * Math.PI * 2 - Math.PI / 2 + offset;
-    const radius = 152;
+    const baseAngle = count === 1 ? -Math.PI * 0.12 : -Math.PI * 0.18;
+    const angle = baseAngle + (idx / Math.max(count, 1)) * Math.PI * 2;
     positions.set(drug.id, {
-      x: cx + Math.cos(angle) * radius,
-      y: cy + Math.sin(angle) * radius,
+      x: cx + Math.cos(angle) * 212,
+      y: cy + Math.sin(angle) * 168,
     });
   });
 
@@ -68,14 +84,23 @@ export function OtcSafetyGraph({
     }
   }
 
+  // Group alerts by drug pair so multiple alerts on the same edge never stack on top of each other
+  const pairAlerts = new Map<string, SafetyAlert[]>();
+  for (const alert of alerts) {
+    const pairKey = [...alert.drugIds].sort().join("::");
+    const list = pairAlerts.get(pairKey) ?? [];
+    list.push(alert);
+    pairAlerts.set(pairKey, list);
+  }
+
   const activeNamesLower = new Set(drugs.map((d) => d.rawName.toLowerCase()));
 
   return (
     <div className="clinical-card rounded-2xl p-5 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-2 w-2 rounded-full bg-[#2563EB]" />
+            <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
             <h2 className="font-display text-[18px] font-semibold text-[#0F172A]">
               Interactive Live OTC Safety Graph
             </h2>
@@ -84,15 +109,18 @@ export function OtcSafetyGraph({
             Tap any common pharmacy medicine below to test live conflicts against active prescriptions.
           </p>
         </div>
-        <div className="flex items-center gap-3 text-[11px] font-medium text-[#64748B]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#DC2626]" /> Critical
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-[#64748B] shrink-0">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#DC2626]" /> Critical
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" /> Caution
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D97706]" /> Caution
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#2563EB]" /> Rx Core
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#059669]" /> Safe / Clear
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB]" /> Rx Core
           </span>
         </div>
       </div>
@@ -111,7 +139,7 @@ export function OtcSafetyGraph({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onToggleOtc(chip.name, chip.dose, chip.frequency)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all cursor-pointer border ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all cursor-pointer border whitespace-nowrap ${
                   isAdded
                     ? "bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF]"
                     : "bg-white border-[#CBD5E1] text-[#0F172A] hover:border-[#2563EB] hover:bg-[#F8FAFC]"
@@ -129,23 +157,20 @@ export function OtcSafetyGraph({
       <div className="relative rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto max-h-[390px] select-none"
+          className="w-full h-auto max-h-[450px] select-none"
           role="img"
           aria-label="Interactive medication conflict graph"
         >
-          {/* Concentric dashed clinical rings */}
-          <circle cx={cx} cy={cy} r={92} fill="none" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="4 5" />
-          <circle cx={cx} cy={cy} r={152} fill="none" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="4 5" />
+          {/* Concentric dashed clinical ellipses */}
+          <ellipse cx={cx} cy={cy} rx={104} ry={94} fill="none" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="4 5" />
+          <ellipse cx={cx} cy={cy} rx={220} ry={178} fill="none" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="4 5" />
 
-          {/* Ring labels */}
-          <text x={cx} y={cy - 98} textAnchor="middle" fill="#64748B" fontSize="10" fontWeight="600">
-            ACTIVE PRESCRIPTIONS
-          </text>
-          <text x={cx} y={cy - 158} textAnchor="middle" fill="#64748B" fontSize="10" fontWeight="600">
-            OTC / SUPPLEMENT RING
+          {/* Clean non-overlapping ring labels placed in the top-left corner */}
+          <text x={18} y={24} fill="#64748B" fontSize="10" fontWeight="600" letterSpacing="0.06em">
+            INNER RING: ACTIVE PRESCRIPTIONS · OUTER RING: OTC / SUPPLEMENTS
           </text>
 
-          {/* Subtle safe baseline connectors between drugs when no alert exists */}
+          {/* Subtle safe baseline connectors when no alert exists */}
           {drugs.length >= 2 && alerts.length === 0 &&
             drugs.map((d, idx) => {
               const next = drugs[(idx + 1) % drugs.length];
@@ -166,21 +191,33 @@ export function OtcSafetyGraph({
               );
             })}
 
-          {/* Conflict / Timing Edges */}
-          {alerts.map((alert) => {
-            const p1 = positions.get(alert.drugIds[0]);
-            const p2 = positions.get(alert.drugIds[1]);
+          {/* Grouped Conflict / Timing Edges (Zero stacked badge collisions) */}
+          {Array.from(pairAlerts.entries()).map(([pairKey, groupAlerts]) => {
+            const primary = groupAlerts[0];
+            const p1 = positions.get(primary.drugIds[0]);
+            const p2 = positions.get(primary.drugIds[1]);
             if (!p1 || !p2) return null;
 
-            const isCritical = alert.severity === "CRITICAL";
-            const isSelected = selectedAlertId === alert.id;
+            const isCritical = groupAlerts.some((a) => a.severity === "CRITICAL");
+            const isSelected = groupAlerts.some((a) => a.id === selectedAlertId);
             const mx = (p1.x + p2.x) / 2;
             const my = (p1.y + p2.y) / 2;
 
+            const badgeLabel =
+              groupAlerts.length > 1
+                ? `2x DUPLICATE + CONFLICT`
+                : primary.type === "DUPLICATE_INGREDIENT"
+                ? "2x DUPLICATE"
+                : primary.type === "TIMING_CONFLICT"
+                ? "SPACE 4 HRS"
+                : "CONFLICT";
+
+            const badgeWidth = Math.max(92, badgeLabel.length * 6.5 + 18);
+
             return (
               <g
-                key={alert.id}
-                onClick={() => onSelectAlert(alert.id)}
+                key={pairKey}
+                onClick={() => onSelectAlert(primary.id)}
                 className="cursor-pointer"
               >
                 <line
@@ -189,33 +226,29 @@ export function OtcSafetyGraph({
                   x2={p2.x}
                   y2={p2.y}
                   stroke={isCritical ? "#DC2626" : "#D97706"}
-                  strokeWidth={isSelected ? 4.5 : 3}
+                  strokeWidth={isSelected ? 4 : 2.8}
                   strokeDasharray={isCritical ? undefined : "6 4"}
                   className={isCritical ? "animate-conflict-edge" : ""}
                 />
                 <rect
-                  x={mx - 44}
-                  y={my - 11}
-                  width={88}
-                  height={22}
-                  rx={11}
+                  x={mx - badgeWidth / 2}
+                  y={my - 12}
+                  width={badgeWidth}
+                  height={24}
+                  rx={12}
                   fill={isCritical ? "#FEF2F2" : "#FFFBEB"}
                   stroke={isCritical ? "#DC2626" : "#D97706"}
-                  strokeWidth="1.2"
+                  strokeWidth="1.3"
                 />
                 <text
                   x={mx}
-                  y={my + 4}
+                  y={my + 3.5}
                   textAnchor="middle"
                   fill={isCritical ? "#991B1B" : "#92400E"}
                   fontSize="9.5"
                   fontWeight="700"
                 >
-                  {alert.type === "DUPLICATE_INGREDIENT"
-                    ? "2x DUPLICATE"
-                    : alert.type === "TIMING_CONFLICT"
-                    ? "SPACE 4 HRS"
-                    : "CONFLICT"}
+                  {badgeLabel}
                 </text>
               </g>
             );
@@ -248,9 +281,9 @@ export function OtcSafetyGraph({
             return (
               <g key={drug.id} transform={`translate(${pos.x}, ${pos.y})`}>
                 <rect
-                  x={-68}
+                  x={-72}
                   y={-26}
-                  width={136}
+                  width={144}
                   height={52}
                   rx={14}
                   fill={fillTint}
@@ -276,7 +309,7 @@ export function OtcSafetyGraph({
                   fontFamily="var(--font-mono), monospace"
                 >
                   {drug.isOtc ? "OTC · " : "Rx · "}
-                  {drug.dose.slice(0, 14)}
+                  {formatShortDose(drug.dose)}
                 </text>
               </g>
             );
@@ -288,21 +321,21 @@ export function OtcSafetyGraph({
           <div className="flex items-center gap-2 text-[#475569]">
             {alerts.some((a) => a.severity === "CRITICAL") ? (
               <>
-                <ShieldAlert className="h-4 w-4 text-[#DC2626]" />
+                <ShieldAlert className="h-4 w-4 shrink-0 text-[#DC2626]" />
                 <span className="font-semibold text-[#991B1B]">
                   Click any red conflict badge above to inspect official FDA evidence.
                 </span>
               </>
             ) : alerts.length > 0 ? (
               <>
-                <AlertTriangle className="h-4 w-4 text-[#D97706]" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" />
                 <span className="font-medium text-[#92400E]">
                   Caution or timing-spacing adjustment detected.
                 </span>
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-4 w-4 text-[#059669]" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
                 <span className="font-medium text-[#065F46]">
                   No high-severity interactions detected across active nodes. Try adding Ibuprofen or NyQuil!
                 </span>
@@ -316,7 +349,7 @@ export function OtcSafetyGraph({
                 type="button"
                 onClick={() => onRemoveDrug(d.id)}
                 title={`Remove ${d.normalizedName}`}
-                className="inline-flex items-center gap-1 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {d.rawName}
                 <X className="h-3 w-3" />

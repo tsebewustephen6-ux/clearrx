@@ -77,6 +77,8 @@ export function PatientPictogramView({
 }: PatientPictogramViewProps) {
   const [takenKeys, setTakenKeys] = useState<Record<string, boolean>>({});
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechStatus, setSpeechStatus] = useState<string | null>(null);
+  const [activeSentence, setActiveSentence] = useState<string | null>(null);
 
   const criticalAlerts = result.alerts.filter((a) => a.severity === "CRITICAL");
 
@@ -84,47 +86,102 @@ export function PatientPictogramView({
     setTakenKeys((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const buildSpokenSummary = () => {
-    const parts: string[] = [];
-    parts.push("Hello. Here is your daily ClearRx medicine guide.");
+  const buildSpokenSentences = (): string[] => {
+    const sentences: string[] = ["Hello. Here is your daily ClearRx medicine guide."];
     if (criticalAlerts.length > 0) {
-      parts.push(
-        `Important safety warning. Do not take these together without asking your doctor or pharmacist: ${criticalAlerts
-          .map((a) => `${a.drugNames[0]} and ${a.drugNames[1]}. ${a.plainExplanation}`)
-          .join(" ")}`
-      );
+      sentences.push("Important safety warning. Do not take these medicines together without asking your doctor or pharmacist.");
+      for (const a of criticalAlerts) {
+        sentences.push(`${a.drugNames[0]} and ${a.drugNames[1]}. ${a.plainExplanation}`);
+      }
     } else {
-      parts.push("Good news. No critical conflicts were found in your medicine list.");
+      sentences.push("Good news. No critical conflicts were found in your medicine list.");
     }
 
     const order: TimeSlot[] = ["morning", "midday", "evening", "bedtime"];
     for (const slot of order) {
       const items = result.schedule.filter((s) => s.slot === slot);
       if (items.length === 0) continue;
-      parts.push(
-        `For ${SLOT_META[slot].label}: ${items
-          .map((i) => `${i.drugName}, ${i.dose}. ${i.simpleInstruction}`)
-          .join(" ")}`
-      );
+      for (const item of items) {
+        sentences.push(
+          `For ${SLOT_META[slot].label}: ${item.drugName}, ${item.dose}. ${item.simpleInstruction}`
+        );
+      }
     }
-    return parts.join(" ");
+    return sentences;
+  };
+
+  const stopSpeech = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+    setActiveSentence(null);
   };
 
   const handleSpeak = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    if (isSpeaking) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setSpeechStatus("Your current browser does not support Web Speech audio. Open this page in Chrome or Edge for spoken read-aloud.");
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(buildSpokenSummary());
-    utterance.rate = 0.92;
-    utterance.pitch = 1;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+
+    if (isSpeaking) {
+      stopSpeech();
+      setSpeechStatus(null);
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+    const sentences = buildSpokenSentences();
+    setSpeechStatus(null);
     setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+
+    // Fix Chrome/Windows race condition: cancel(), wait 80ms, resume(), and speak short sentence chunks
+    synth.cancel();
+
+    setTimeout(() => {
+      const voices = synth.getVoices();
+      const preferredVoice =
+        voices.find((v) => v.lang.startsWith("en") && /natural|google|zira|david|aria/i.test(v.name)) ||
+        voices.find((v) => v.lang.startsWith("en")) ||
+        null;
+
+      let idx = 0;
+
+      const speakNext = () => {
+        if (idx >= sentences.length) {
+          setIsSpeaking(false);
+          setActiveSentence(null);
+          return;
+        }
+
+        const text = sentences[idx];
+        setActiveSentence(text);
+        const utterance = new SpeechSynthesisUtterance(text);
+        if (preferredVoice) utterance.voice = preferredVoice;
+        utterance.lang = preferredVoice?.lang || "en-US";
+        utterance.rate = 0.94;
+        utterance.volume = 1;
+
+        utterance.onend = () => {
+          idx += 1;
+          speakNext();
+        };
+
+        utterance.onerror = (ev) => {
+          if (ev.error === "canceled" || ev.error === "interrupted") return;
+          setIsSpeaking(false);
+          setActiveSentence(null);
+          setSpeechStatus(
+            `Browser audio playback blocked (${ev.error}). Check system volume or open in standard Chrome/Edge.`
+          );
+        };
+
+        synth.resume();
+        synth.speak(utterance);
+      };
+
+      speakNext();
+    }, 80);
   };
 
   const slots: TimeSlot[] = ["morning", "midday", "evening", "bedtime"];
@@ -179,6 +236,20 @@ export function PatientPictogramView({
             </button>
           </div>
         </div>
+
+        {/* Live Caption Strip While Reading Aloud */}
+        {activeSentence && (
+          <div className="mt-4 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-3 flex items-center gap-3 no-print">
+            <Volume2 className="h-5 w-5 shrink-0 text-[#2563EB] animate-pulse" />
+            <p className="text-[15px] font-medium text-[#1E3A8A]">{activeSentence}</p>
+          </div>
+        )}
+
+        {speechStatus && (
+          <div className="mt-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 text-[14px] font-medium text-[#92400E] no-print">
+            {speechStatus}
+          </div>
+        )}
       </div>
 
       {/* Prominent DO NOT MIX Warning Box for Patient / Caregiver */}

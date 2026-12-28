@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -44,11 +44,14 @@ interface SpeechRecognitionResultLike {
 interface SpeechRecognitionEventLike {
   results: ArrayLike<SpeechRecognitionResultLike>;
 }
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
 interface SpeechRecognitionLike {
   lang: string;
   interimResults: boolean;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
@@ -69,6 +72,7 @@ export function ClearRxWorkspace() {
   const [suggestions, setSuggestions] = useState<{ name: string; strengths: string[] }[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
@@ -193,34 +197,58 @@ export function ClearRxWorkspace() {
   // Browser Voice Input (Web Speech Recognition)
   const handleVoiceInput = () => {
     if (typeof window === "undefined") return;
+
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      setOcrStatus(null);
+      return;
+    }
+
     const SpeechRec =
       (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      setOcrStatus("Voice input works in Chrome/Edge. You can also type or click any drug chip above.");
+      setOcrStatus(
+        "Voice mic input requires standard Chrome or Edge (embedded browser panes often disable SpeechRecognition). You can type any drug name with live NIH autocomplete."
+      );
       return;
     }
 
-    const recognition = new SpeechRec();
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
-    setIsListening(true);
-    setOcrStatus("Listening... say a medication name (e.g. 'Warfarin' or 'Ibuprofen').");
+    try {
+      const recognition = new SpeechRec();
+      recognitionRef.current = recognition;
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      setIsListening(true);
+      setOcrStatus("Listening... say a medication name (e.g. 'Warfarin' or 'Ibuprofen').");
 
-    recognition.onresult = (event) => {
-      const spoken = event.results[0]?.[0]?.transcript?.trim();
-      if (spoken) {
-        setNewDrugName(spoken);
-        setOcrStatus(`Heard: "${spoken}" — click Add to check safety.`);
-      }
-    };
-    recognition.onerror = () => {
+      recognition.onresult = (event) => {
+        const spoken = event.results[0]?.[0]?.transcript?.trim();
+        if (spoken) {
+          setNewDrugName(spoken);
+          setShowSuggestions(true);
+          setOcrStatus(`Heard: "${spoken}" — select from the NIH matches or click Add Med.`);
+        }
+      };
+      recognition.onerror = (ev) => {
+        setIsListening(false);
+        const reason = ev?.error || "unavailable";
+        setOcrStatus(
+          reason === "not-allowed"
+            ? "Microphone permission was blocked. Allow mic access in your browser address bar, or open http://localhost:3000 in standard Chrome/Edge."
+            : reason === "network"
+            ? "Browser speech-to-text service could not connect (common in embedded panes). Open http://localhost:3000 in Chrome/Edge to test voice input."
+            : `Voice capture ended (${reason}). Try again or type the drug name directly.`
+        );
+      };
+      recognition.onend = () => setIsListening(false);
+      recognition.start();
+    } catch {
       setIsListening(false);
-      setOcrStatus("Could not capture audio. Please check mic permission or type the drug name.");
-    };
-    recognition.onend = () => setIsListening(false);
-    recognition.start();
+      setOcrStatus("Could not start microphone in this browser pane. Open http://localhost:3000 in standard Chrome or Edge.");
+    }
   };
 
   // 100% On-Device Prescription Photo OCR via Tesseract.js WebAssembly

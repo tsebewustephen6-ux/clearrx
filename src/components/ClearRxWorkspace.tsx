@@ -109,7 +109,7 @@ export function ClearRxWorkspace() {
     } else {
       lines.push("No high-severity drug conflicts detected.");
     }
-    lines.push("Disclaimer: Educational medication-literacy tool — confirm with a licensed pharmacist.");
+    lines.push("Disclaimer: Educational medication tool. Always confirm with a licensed pharmacist.");
     navigator.clipboard.writeText(lines.join("\n"));
     setCopiedSummary(true);
     setTimeout(() => setCopiedSummary(false), 2200);
@@ -228,7 +228,7 @@ export function ClearRxWorkspace() {
         if (spoken) {
           setNewDrugName(spoken);
           setShowSuggestions(true);
-          setOcrStatus(`Heard: "${spoken}" — select from the NIH matches or click Add Med.`);
+          setOcrStatus(`Heard "${spoken}". Select from the matches or click Add Medicine.`);
         }
       };
       recognition.onerror = (ev) => {
@@ -284,7 +284,7 @@ export function ClearRxWorkspace() {
         const snippet = text.replace(/\s+/g, " ").trim().slice(0, 90);
         setOcrStatus(
           snippet
-            ? `Scanned text ("${snippet}…") — no known drug names auto-matched; type a drug name above to add.`
+            ? `Scanned text ("${snippet}..."), no known drug names matched yet. Type a drug name above to add it.`
             : "Could not read clear text from image. Try a sharper photo or click a 1-click sample below."
         );
       }
@@ -357,7 +357,7 @@ export function ClearRxWorkspace() {
               </h1>
               <p className="text-[13.5px] text-[#57534E] mt-1 inline-flex items-center gap-1.5">
                 <HeartHandshake className="h-4 w-4 text-[#0F766E] shrink-0" />
-                Free, private, and ready for patients, caregivers, and families — no account needed.
+                Free, private, and built for patients, caregivers, and families. No account needed.
               </p>
             </div>
 
@@ -465,7 +465,7 @@ export function ClearRxWorkspace() {
                   ? `${result.alerts.filter((a) => a.severity === "CRITICAL").length} Serious Conflict Found`
                   : result.overallSeverity === "CAUTION"
                   ? `${result.alerts.length} Caution Note`
-                  : "All Clear — No Major Conflicts"}
+                  : "All Clear (No Major Conflicts)"}
               </span>
               {activeScenario?.patientContext && (
                 <span className="text-[#57534E] truncate max-w-2xl">
@@ -568,7 +568,7 @@ export function ClearRxWorkspace() {
                     {isListening ? "Listening…" : "Speak"}
                   </button>
                   <label
-                    title="Scans label privately inside your browser — photo is never uploaded"
+                    title="Scans your label privately inside your browser. Photos are never uploaded."
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#D6D3CD] hover:border-[#0F766E] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C1917] cursor-pointer transition-colors"
                   >
                     <Camera className="h-4 w-4 text-[#0F766E]" />

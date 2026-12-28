@@ -7,7 +7,7 @@ Built from scratch for **HackTheCure 2026 (Track 03: Healthcare Access & Equity)
 ---
 
 ## Why ClearRx?
-Preventable adverse drug events send roughly **1.3 million people to emergency departments every year in the US alone** (CDC) and cost an estimated **\$42 billion globally** (WHO *Medication Without Harm*). The breakdown rarely happens in the exam room—it happens at home when elderly, multi-prescription, or low-literacy patients cannot decode medical shorthand (`BID`, `PO`, `PRN`) or accidentally mix everyday pharmacy OTC medicines (like *Ibuprofen*, *NyQuil*, or *Tums*) with active prescriptions.
+Preventable adverse drug events send roughly **1.3 million people to emergency departments every year in the US alone** (CDC) and cost an estimated **\$42 billion globally** (WHO *Medication Without Harm*). The breakdown rarely happens in the exam room. It happens at home when elderly, multi-prescription, or low-literacy patients cannot decode medical shorthand (`BID`, `PO`, `PRN`) or accidentally mix everyday pharmacy OTC medicines (like *Ibuprofen*, *NyQuil*, or *Tums*) with active prescriptions.
 
 ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a **2-Step Caregiver → Patient Handoff** designed around public-health feasibility:
 1. **Caregiver / Clinical Mode:** A family member, pharmacist, or community health worker enters prescriptions (via live NIH RxTerms autocomplete, voice input, or 100% on-device photo OCR) and tests OTC additions on an interactive **Bipartite Clinical Safety Graph**.
@@ -15,7 +15,7 @@ ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a *
 
 ---
 
-## Architecture (2-Tier Clinical Safety Engine — Not a Blind LLM Wrapper)
+## Architecture (2-Tier Clinical Safety Engine, Not a Blind LLM Wrapper)
 
 ```
 User Input (NIH RxTerms Autocomplete / Voice Mic / On-Device Tesseract.js OCR / 1-Click Demo)
@@ -52,7 +52,7 @@ ClearRx includes a reproducible **53-test Vitest clinical safety suite** (`tests
 
 ```bash
 npm test
-# ✓ tests/safety-benchmark.test.ts (53 tests) — 100% critical recall, 0 false positives
+# ✓ tests/safety-benchmark.test.ts (53 tests): 100% critical recall, 0 false positives
 ```
 
 ---

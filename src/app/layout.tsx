@@ -15,7 +15,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "ClearRx — Clear Medication Safety & Daily Pill Guide",
+  title: "ClearRx | Clear Medication Safety & Daily Pill Guide",
   description:
     "Check prescription and over-the-counter medicine conflicts in seconds, and create an easy-to-follow visual and audio daily schedule for yourself or a loved one.",
 };

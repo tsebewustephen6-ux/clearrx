@@ -4,7 +4,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
   {
     id: "warfarin-elderly",
     label: "Blood Thinner + Everyday Painkiller",
-    subtitle: "Elderly patient on Warfarin — test adding OTC Ibuprofen or Aspirin",
+    subtitle: "Elderly patient on Warfarin. Test adding OTC Ibuprofen or Aspirin.",
     badge: "CRITICAL DEMO",
     badgeTone: "critical",
     patientContext:
@@ -115,14 +115,14 @@ export const COMMON_OTC_CHIPS = [
 export const CLINICAL_CITATIONS = [
   {
     org: "World Health Organization (WHO)",
-    title: "Medication Without Harm — Global Patient Safety Challenge",
+    title: "Medication Without Harm: Global Patient Safety Challenge",
     stat: "Unsafe medication practices and errors cost an estimated $42 billion USD annually worldwide and are a leading cause of avoidable harm in healthcare systems.",
     url: "https://www.who.int/initiatives/medication-without-harm",
   },
   {
     org: "U.S. Centers for Disease Control & Prevention (CDC)",
-    title: "Medication Safety Program — Adverse Drug Events",
-    stat: "Adverse drug events cause roughly 1.3 million emergency department visits and 350,000 hospitalizations each year in the US alone—with blood thinners, diabetes meds, and opioids driving the majority of elderly ER visits.",
+    title: "Medication Safety Program: Adverse Drug Events",
+    stat: "Adverse drug events cause roughly 1.3 million emergency department visits and 350,000 hospitalizations each year in the US alone, with blood thinners, diabetes meds, and opioids driving the majority of elderly ER visits.",
     url: "https://www.cdc.gov/medication-safety/about/index.html",
   },
   {
@@ -150,7 +150,7 @@ export const FEASIBILITY_OBSTACLES = [
     obstacle: "Patient Health Privacy (PHI)",
     risk: "Uploading prescription photos to cloud servers exposes sensitive medical records.",
     solution:
-      "Zero login, zero database storage of patient records, and 100% on-device OCR via Tesseract.js WebAssembly—prescription photos never leave the user's browser.",
+      "Zero login, zero database storage of patient records, and 100% on-device OCR via Tesseract.js WebAssembly. Prescription photos never leave your browser.",
   },
   {
     obstacle: "$0 Clinic & Pharmacy Rollout",

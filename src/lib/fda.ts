@@ -91,7 +91,7 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     defaultDose: "5 mg / 325 mg",
     defaultFrequency: "Every 6 hours as needed for pain",
     fdaFallbackWarning:
-      "FDA Boxed Warning: Contains Acetaminophen — associated with acute liver failure, sometimes resulting in liver transplant and death, especially when exceeding 4,000 mg/day.",
+      "FDA Boxed Warning: Contains Acetaminophen, which is linked to acute liver failure if daily intake exceeds 4,000 mg.",
   },
   vicodin: {
     canonicalName: "Vicodin (Hydrocodone / Acetaminophen)",

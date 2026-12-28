@@ -262,7 +262,7 @@ export function PatientPictogramView({
             <div className="space-y-3 flex-1">
               <div>
                 <h3 className="font-display text-[20px] font-bold text-[#991B1B]">
-                  STOP — Do NOT Take These Together Without Calling Your Pharmacist
+                  STOP: Do NOT Take These Together Without Calling Your Pharmacist
                 </h3>
                 <p className="text-[16px] text-[#7F1D1D] mt-0.5">
                   Show this red box to your pharmacist or doctor before taking the medicines below.

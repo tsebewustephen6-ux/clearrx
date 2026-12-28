@@ -157,7 +157,7 @@ export const DETERMINISTIC_RULES: DeterministicRule[] = [
     clinicalMechanism:
       "P-glycoprotein inhibition reduces renal and non-renal digoxin clearance.",
     actionStep:
-      "Doctors typically cut the Digoxin dose in half and monitor blood levels—confirm your dose with your clinic.",
+      "Doctors typically cut the Digoxin dose in half and monitor blood levels. Confirm your dose with your clinic.",
     fdaCitation:
       "OpenFDA Amiodarone/Digoxin Label: Reduce digoxin dose by ~50% when starting amiodarone.",
   },
@@ -217,7 +217,7 @@ export const DETERMINISTIC_RULES: DeterministicRule[] = [
     type: "INTERACTION",
     title: "Double NSAID / Stomach Bleeding Risk",
     plainExplanation:
-      "Taking two NSAID pain relievers together does not give better relief—it doubles your risk of stomach ulcers and bleeding.",
+      "Taking two NSAID pain relievers together does not give better relief, and it doubles your risk of stomach ulcers and bleeding.",
     clinicalMechanism:
       "Redundant COX-1/COX-2 inhibition without additive analgesia; ibuprofen can also blunt low-dose aspirin cardioprotection.",
     actionStep:
@@ -310,7 +310,7 @@ export function runDeterministicSafetyFloor(drugs: NormalizedDrug[]): {
             drugNames: [drugA.normalizedName, drugB.normalizedName],
             sharedOrConflictingIngredients: shared,
             title: isAcetaminophen
-              ? "Hidden Duplicate Acetaminophen — Liver Overdose Risk"
+              ? "Hidden Duplicate Acetaminophen (Liver Overdose Risk)"
               : `Duplicate Active Ingredient Detected (${shared.join(", ")})`,
             plainExplanation: isAcetaminophen
               ? `Both ${drugA.normalizedName} and ${drugB.normalizedName} contain Acetaminophen. Taking both together can easily exceed the safe daily limit and cause severe liver damage.`
@@ -372,7 +372,7 @@ export function runDeterministicSafetyFloor(drugs: NormalizedDrug[]): {
         }
       }
 
-      // 3. Tier 2 — Dynamic Live OpenFDA Cross-Label Interaction Scanner (Covers 1,000+ FDA drugs)
+      // 3. Tier 2: Dynamic Live OpenFDA Cross-Label Interaction Scanner (Covers 1,000+ FDA drugs)
       const pairAlreadyFlagged = alerts.some(
         (a) =>
           (a.drugIds[0] === drugA.id && a.drugIds[1] === drugB.id) ||
@@ -510,7 +510,7 @@ export function build24HourSchedule(
     if (ings.includes("levothyroxine")) {
       slots = ["morning"];
       withFood = "EMPTY_STOMACH";
-      spacingNote = "Take 30–60 min before breakfast; keep 4 hrs away from calcium/iron.";
+      spacingNote = "Take 30 to 60 min before breakfast; keep 4 hrs away from calcium or iron.";
     } else if (ings.includes("calcium carbonate") || ings.includes("iron")) {
       slots = [hasLevothyroxine ? "midday" : "morning"];
       withFood = "WITH_FOOD";
@@ -533,7 +533,7 @@ export function build24HourSchedule(
     } else if (lowerFreq.includes("prn") || lowerFreq.includes("needed")) {
       slots = [ings.includes("doxylamine") || ings.includes("diphenhydramine") ? "bedtime" : "midday"];
       withFood = ings.includes("ibuprofen") || ings.includes("naproxen") ? "WITH_FOOD" : "ANY";
-      spacingNote = "Only take when needed — do not take automatically every day.";
+      spacingNote = "Only take when needed. Do not take automatically every day.";
     } else {
       slots = ["morning"];
       withFood = lowerFreq.includes("food") || lowerFreq.includes("meal") ? "WITH_FOOD" : "ANY";

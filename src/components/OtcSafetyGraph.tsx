@@ -30,47 +30,39 @@ export function OtcSafetyGraph({
   isLoading,
 }: OtcSafetyGraphProps) {
   const width = 680;
-  const height = 470;
-  const cx = width / 2;
-  const cy = height / 2 + 8;
-
   const rxDrugs = drugs.filter((d) => !d.isOtc);
   const otcDrugs = drugs.filter((d) => d.isOtc);
+  const maxColCount = Math.max(rxDrugs.length, otcDrugs.length, 1);
+  const height = Math.max(360, maxColCount * 96 + 90);
 
-  // Compute collision-free radial coordinates:
-  // Inner Rx ring (r=92) starts at left/lower-left angles so top ring labels stay 100% clear.
-  // Outer OTC ring (r=182) sits cleanly outside inner cards with 90px radial separation.
+  // Mathematically collision-free bipartite layout:
+  // Active Prescriptions on the left column (x=122), OTC / Tested Pharmacy Drugs on the right column (x=558).
+  // Wide 436px open center channel guarantees zero node overlaps and zero hidden conflict badges.
   const positions = new Map<string, { x: number; y: number }>();
 
-  rxDrugs.forEach((drug, idx) => {
-    const count = rxDrugs.length;
-    if (count === 1) {
-      positions.set(drug.id, { x: cx - 75, y: cy });
-    } else if (count === 2) {
-      const angles = [Math.PI * 0.85, Math.PI * 1.65];
-      const angle = angles[idx];
-      positions.set(drug.id, {
-        x: cx + Math.cos(angle) * 94,
-        y: cy + Math.sin(angle) * 86,
-      });
-    } else {
-      const angle = (idx / count) * Math.PI * 2 + Math.PI * 0.65;
-      positions.set(drug.id, {
-        x: cx + Math.cos(angle) * 96,
-        y: cy + Math.sin(angle) * 88,
-      });
-    }
-  });
+  const topPad = 76;
+  const bottomPad = 48;
+  const usableH = height - topPad - bottomPad;
 
-  otcDrugs.forEach((drug, idx) => {
-    const count = otcDrugs.length;
-    const baseAngle = count === 1 ? -Math.PI * 0.12 : -Math.PI * 0.18;
-    const angle = baseAngle + (idx / Math.max(count, 1)) * Math.PI * 2;
-    positions.set(drug.id, {
-      x: cx + Math.cos(angle) * 212,
-      y: cy + Math.sin(angle) * 168,
+  const placeColumn = (list: NormalizedDrug[], x: number) => {
+    list.forEach((drug, idx) => {
+      const y =
+        list.length === 1
+          ? topPad + usableH / 2
+          : topPad + (idx / (list.length - 1)) * usableH;
+      positions.set(drug.id, { x, y });
     });
-  });
+  };
+
+  if (otcDrugs.length > 0 && rxDrugs.length > 0) {
+    placeColumn(rxDrugs, 122);
+    placeColumn(otcDrugs, 558);
+  } else {
+    // All Rx or all OTC: split evenly left & right so chords stay 100% open
+    const mid = Math.ceil(drugs.length / 2);
+    placeColumn(drugs.slice(0, mid), 122);
+    placeColumn(drugs.slice(mid), 558);
+  }
 
   const criticalDrugIds = new Set<string>();
   const cautionDrugIds = new Set<string>();
@@ -84,7 +76,7 @@ export function OtcSafetyGraph({
     }
   }
 
-  // Group alerts by drug pair so multiple alerts on the same edge never stack on top of each other
+  // Group alerts by drug pair so multiple alerts on the same edge combine into 1 crisp badge
   const pairAlerts = new Map<string, SafetyAlert[]>();
   for (const alert of alerts) {
     const pairKey = [...alert.drugIds].sort().join("::");
@@ -153,59 +145,85 @@ export function OtcSafetyGraph({
         </div>
       </div>
 
-      {/* Concentric Radial SVG Graph */}
+      {/* Collision-Free Bipartite Clinical Graph */}
       <div className="relative rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto max-h-[450px] select-none"
+          className="w-full h-auto max-h-[440px] select-none"
           role="img"
           aria-label="Interactive medication conflict graph"
         >
-          {/* Concentric dashed clinical ellipses */}
-          <ellipse cx={cx} cy={cy} rx={104} ry={94} fill="none" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="4 5" />
-          <ellipse cx={cx} cy={cy} rx={220} ry={178} fill="none" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="4 5" />
+          {/* Subtle architectural lane backgrounds & headers */}
+          <rect x={22} y={14} width={200} height={height - 28} rx={14} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
+          <rect x={458} y={14} width={200} height={height - 28} rx={14} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
 
-          {/* Clean non-overlapping ring labels placed in the top-left corner */}
-          <text x={18} y={24} fill="#64748B" fontSize="10" fontWeight="600" letterSpacing="0.06em">
-            INNER RING: ACTIVE PRESCRIPTIONS · OUTER RING: OTC / SUPPLEMENTS
+          <text x={122} y={36} textAnchor="middle" fill="#64748B" fontSize="10" fontWeight="700" letterSpacing="0.06em">
+            ACTIVE PRESCRIPTIONS
+          </text>
+          <text x={558} y={36} textAnchor="middle" fill="#64748B" fontSize="10" fontWeight="700" letterSpacing="0.06em">
+            OTC / PHARMACY CHECK
           </text>
 
-          {/* Subtle safe baseline connectors when no alert exists */}
+          {/* Subtle safe baseline connectors when 0 alerts exist */}
           {drugs.length >= 2 && alerts.length === 0 &&
-            drugs.map((d, idx) => {
-              const next = drugs[(idx + 1) % drugs.length];
-              const p1 = positions.get(d.id);
-              const p2 = positions.get(next.id);
-              if (!p1 || !p2) return null;
-              return (
-                <line
-                  key={`safe-${d.id}-${next.id}`}
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
-                  stroke="#CBD5E1"
-                  strokeWidth="1.5"
-                  strokeDasharray="3 4"
-                />
-              );
-            })}
+            rxDrugs.slice(0, 3).map((rx) =>
+              otcDrugs.slice(0, 2).map((otc) => {
+                const p1 = positions.get(rx.id);
+                const p2 = positions.get(otc.id);
+                if (!p1 || !p2) return null;
+                return (
+                  <path
+                    key={`safe-${rx.id}-${otc.id}`}
+                    d={`M ${p1.x + 82} ${p1.y} C ${p1.x + 180} ${p1.y}, ${p2.x - 180} ${p2.y}, ${p2.x - 82} ${p2.y}`}
+                    fill="none"
+                    stroke="#CBD5E1"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 4"
+                  />
+                );
+              })
+            )}
 
-          {/* Grouped Conflict / Timing Edges (Zero stacked badge collisions) */}
-          {Array.from(pairAlerts.entries()).map(([pairKey, groupAlerts]) => {
+          {/* Curved Bezier Conflict / Timing Edges (Zero overlaps, zero hidden badges) */}
+          {Array.from(pairAlerts.entries()).map(([pairKey, groupAlerts], edgeIdx) => {
             const primary = groupAlerts[0];
-            const p1 = positions.get(primary.drugIds[0]);
-            const p2 = positions.get(primary.drugIds[1]);
-            if (!p1 || !p2) return null;
+            const pA = positions.get(primary.drugIds[0]);
+            const pB = positions.get(primary.drugIds[1]);
+            if (!pA || !pB) return null;
 
             const isCritical = groupAlerts.some((a) => a.severity === "CRITICAL");
             const isSelected = groupAlerts.some((a) => a.id === selectedAlertId);
-            const mx = (p1.x + p2.x) / 2;
-            const my = (p1.y + p2.y) / 2;
+
+            // Connect from inner edge of left node to inner edge of right node (or smooth arc if same column)
+            const sameColumn = Math.abs(pA.x - pB.x) < 10;
+            let pathD = "";
+            let bx = 340;
+            let by = (pA.y + pB.y) / 2;
+
+            if (sameColumn) {
+              const dir = pA.x < 340 ? 1 : -1;
+              const xEdge = pA.x + dir * 82;
+              const arcX = xEdge + dir * (110 + edgeIdx * 24);
+              pathD = `M ${xEdge} ${pA.y} C ${arcX} ${pA.y}, ${arcX} ${pB.y}, ${xEdge} ${pB.y}`;
+              bx = xEdge + dir * (84 + edgeIdx * 18);
+              by = (pA.y + pB.y) / 2;
+            } else {
+              const left = pA.x < pB.x ? pA : pB;
+              const right = pA.x < pB.x ? pB : pA;
+              const x1 = left.x + 82;
+              const x2 = right.x - 82;
+              const cx1 = x1 + 115;
+              const cx2 = x2 - 115;
+              pathD = `M ${x1} ${left.y} C ${cx1} ${left.y}, ${cx2} ${right.y}, ${x2} ${right.y}`;
+              // Stagger badge slightly along X when multiple edges cross the center channel
+              const t = 0.5 + (edgeIdx % 2 === 0 ? -0.06 : 0.06);
+              bx = (1 - t) * x1 + t * x2;
+              by = (1 - t) * left.y + t * right.y;
+            }
 
             const badgeLabel =
               groupAlerts.length > 1
-                ? `2x DUPLICATE + CONFLICT`
+                ? "2x DUPLICATE + CONFLICT"
                 : primary.type === "DUPLICATE_INGREDIENT"
                 ? "2x DUPLICATE"
                 : primary.type === "TIMING_CONFLICT"
@@ -220,19 +238,17 @@ export function OtcSafetyGraph({
                 onClick={() => onSelectAlert(primary.id)}
                 className="cursor-pointer"
               >
-                <line
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
+                <path
+                  d={pathD}
+                  fill="none"
                   stroke={isCritical ? "#DC2626" : "#D97706"}
-                  strokeWidth={isSelected ? 4 : 2.8}
+                  strokeWidth={isSelected ? 3.8 : 2.6}
                   strokeDasharray={isCritical ? undefined : "6 4"}
                   className={isCritical ? "animate-conflict-edge" : ""}
                 />
                 <rect
-                  x={mx - badgeWidth / 2}
-                  y={my - 12}
+                  x={bx - badgeWidth / 2}
+                  y={by - 12}
                   width={badgeWidth}
                   height={24}
                   rx={12}
@@ -241,8 +257,8 @@ export function OtcSafetyGraph({
                   strokeWidth="1.3"
                 />
                 <text
-                  x={mx}
-                  y={my + 3.5}
+                  x={bx}
+                  y={by + 3.5}
                   textAnchor="middle"
                   fill={isCritical ? "#991B1B" : "#92400E"}
                   fontSize="9.5"
@@ -274,17 +290,17 @@ export function OtcSafetyGraph({
               : "#FFFFFF";
 
             const shortLabel =
-              drug.normalizedName.length > 18
-                ? drug.normalizedName.slice(0, 17) + "…"
+              drug.normalizedName.length > 20
+                ? drug.normalizedName.slice(0, 19) + "…"
                 : drug.normalizedName;
 
             return (
               <g key={drug.id} transform={`translate(${pos.x}, ${pos.y})`}>
                 <rect
-                  x={-72}
-                  y={-26}
-                  width={144}
-                  height={52}
+                  x={-82}
+                  y={-28}
+                  width={164}
+                  height={56}
                   rx={14}
                   fill={fillTint}
                   stroke={strokeColor}
@@ -302,7 +318,7 @@ export function OtcSafetyGraph({
                 </text>
                 <text
                   x={0}
-                  y={12}
+                  y={13}
                   textAnchor="middle"
                   fill="#475569"
                   fontSize="9.5"

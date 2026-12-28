@@ -1,66 +1,49 @@
 # ClearRx
 
-**Zero-login prescription safety decoder, live interactive OTC drug-conflict graph, and caregiver-to-patient low-literacy pictogram & voice schedule.**
+**Zero-login medication safety decoder, pregnancy & pediatric FDA safety floor, and multilingual pictogram & voice daily pill guide.**
 
-Built from scratch for **HackTheCure 2026 (Track 03: Healthcare Access & Equity)**.
+Built from scratch for **HackTheCure 2026** (Tracks: **Healthcare Access & Equity** and **Maternal, Child & Reproductive Health**).
 
 ---
 
 ## Why ClearRx?
-Preventable adverse drug events send roughly **1.3 million people to emergency departments every year in the US alone** (CDC) and cost an estimated **\$42 billion globally** (WHO *Medication Without Harm*). The breakdown rarely happens in the exam room. It happens at home when elderly, multi-prescription, or low-literacy patients cannot decode medical shorthand (`BID`, `PO`, `PRN`) or accidentally mix everyday pharmacy OTC medicines (like *Ibuprofen*, *NyQuil*, or *Tums*) with active prescriptions.
+Preventable adverse drug events send roughly **1.3 million people to emergency departments every year in the US alone** (CDC) and cost an estimated **\$42 billion globally** (WHO *Medication Without Harm*). The breakdown often happens at home when elderly, low-literacy, pregnant, or caregiving families cannot decode medical shorthand (`BID`, `PO`, `PRN`) or accidentally mix everyday pharmacy OTC medicines (like *Ibuprofen*, *NyQuil*, or *Aspirin*) with active prescriptions.
 
-ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a **2-Step Caregiver → Patient Handoff** designed around public-health feasibility:
-1. **Caregiver / Clinical Mode:** A family member, pharmacist, or community health worker enters prescriptions (via live NIH RxTerms autocomplete, voice input, or 100% on-device photo OCR) and tests OTC additions on an interactive **Bipartite Clinical Safety Graph**.
-2. **1-Tap Patient Pictogram + Voice Mode:** Converts complex instructions into a warm-paper high-contrast schedule with Sun/Meal/Moon visual blocks, pill counts, spoken browser read-aloud, and a **1-click printable Fridge/Pharmacist Card** so patients who cannot operate a smartphone still stay safe.
+ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a **2-Step Caregiver to Patient Handoff** built around public-health feasibility:
+1. **Safety Checker (Caregiver / Health Worker Mode):** Select who you are checking for (**Adult**, **Pregnant**, or **Child**), search via live NIH RxTerms autocomplete, speak a drug name, paste a messy clinic/family note, or scan a prescription label photo 100% on-device. Test everyday pharmacy medicines live on an interactive **Medication Conflict Map**.
+2. **Simple Schedule & Voice (Patient Mode):** Flips complex prescriptions into a warm-paper high-contrast daily schedule with distinct medicine-form pictograms (capsule, scored tablet, round pill, combo, liquid bottle), Morning/Midday/Evening/Bedtime icons, **4-language switching (`English`, `Español`, `Français`, `Twi`)**, spoken browser audio read-aloud, and a **1-click printable Fridge/Pharmacist Card**.
 
 ---
 
-## Architecture (2-Tier Clinical Safety Engine, Not a Blind LLM Wrapper)
-
-```
-User Input (NIH RxTerms Autocomplete / Voice Mic / On-Device Tesseract.js OCR / 1-Click Demo)
-        │
-        ▼
-[Stage 1] NIH RxNorm Normalization API (rxnav.nlm.nih.gov)
-          → Resolves brand & combination drugs to canonical active ingredients + RxCUI
-            (Note: NIH discontinued its legacy RxNorm Interaction endpoint in 2024;
-             ClearRx uses RxNorm strictly for normalization.)
-        │
-        ▼
-[Stage 2] Live OpenFDA Drug Labeling API (api.fda.gov/drug/label.json)
-          → Fetches official FDA boxed_warning, drug_interactions & contraindications
-        │
-        ▼
-[Stage 3] 2-Tier Escalate-Only Safety Engine (src/lib/safety-engine.ts)
-          • Tier 1: Deterministic Safety Floor (hidden duplicate active ingredients +
-            FDA-cited high-severity drug-pair contraindications; escalate-only monotonicity)
-          • Tier 2: Dynamic Live OpenFDA Cross-Label Scanner (cross-checks live FDA
-            label text across 1,000+ FDA-approved drugs for normalized active ingredients)
-        │
-        ▼
-[Stage 4] 24-Hour Conflict-Free Pictogram Scheduler + Voice Read-Aloud + Printable Card
-```
+## Key Capabilities
+- **2-Tier Clinical Safety Engine (Never Trusts a Blind LLM):**
+  - **NIH RxNorm Normalization API** (`rxnav.nlm.nih.gov`) resolves brand and combination drugs to canonical active ingredients and RxCUI IDs. *(Note: NIH discontinued its legacy RxNorm Interaction endpoint in 2024, so ClearRx uses RxNorm strictly for normalization.)*
+  - **Live OpenFDA Drug Labeling API** (`api.fda.gov/drug/label.json`) retrieves official FDA boxed warnings, interactions, and contraindications.
+  - **Tier 1 Escalate-Only Safety Floor:** Duplicate active-ingredient detector, 15 FDA-cited drug-pair interaction/timing rules, **Pregnancy safety rules** (FDA Oct 2020 NSAID 20+ wk warning, Warfarin, ACEi/ARB, Methotrexate, Statins), **Pediatric safety rules** (FDA/CDC Aspirin Reye's Syndrome warning, Opioids, multi-symptom cold syrups), and key **food/nutrient notes** (Warfarin Vitamin K, Metformin B12, Iron/Vitamin C vs. dairy, Statin grapefruit).
+  - **Tier 2 Dynamic OpenFDA Cross-Label Scanner:** Dynamically scans live FDA `contraindications` and `drug_interactions` text across 1,000+ FDA-approved drugs for normalized active ingredients.
+- **Deterministic Clinic / Family Note Parser (`POST /api/parse-note`):** Extracts `Adult` / `Pregnant` / `Child` profile, recognized medicines, and doses with zero hallucinations and zero paid API keys.
+- **Privacy-First On-Device Photo OCR:** Uses `tesseract.js` WebAssembly so prescription photos never leave the browser.
+- **4-Language Accessible Schedule & Print Card:** `English`, `Español`, `Français`, and `Twi` with matching audio read-aloud and `@media print` 1-page fridge sheet formatting.
 
 ---
 
 ## Automated Clinical Safety Benchmark
-ClearRx includes a reproducible **53-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
-- **50 curated clinical scenarios** (anticoagulant bleeding conflicts, hidden duplicate Acetaminophen/NSAIDs, serotonin syndrome, hyperkalemia, rhabdomyolysis, absorption-blocking timing conflicts, and 10 safe multi-drug regimens)
-- **Escalate-only severity monotonicity** (rules can only escalate `SAFE → CAUTION → CRITICAL`, never downgrade)
-- **Automatic 4-hour mineral/thyroid dose spacing** (`Levothyroxine` morning → `Calcium` midday)
-- **Tier-2 Dynamic OpenFDA Cross-Label interaction detection**
+ClearRx includes a reproducible **67-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
+- **50 curated adult clinical scenarios** (bleeding conflicts, hidden duplicate Acetaminophen/NSAIDs, serotonin syndrome, hyperkalemia, rhabdomyolysis, absorption-blocking timing conflicts, and 10 safe multi-drug regimens)
+- **11 pregnancy & pediatric safety tests** (NSAIDs in pregnancy, Warfarin, Lisinopril, Methotrexate, Statins, safe prenatal Iron + Tylenol, pediatric Aspirin/Reye's Syndrome, Excedrin, Tramadol, NyQuil, safe Amoxicillin + Tylenol)
+- **Escalate-only severity monotonicity**, **4-hour Levothyroxine/Calcium auto-spacing**, **Tier-2 Dynamic OpenFDA Cross-Label matching**, **2 messy note parser tests**, and **food/nutrient note verification**
 
 ```bash
 npm test
-# ✓ tests/safety-benchmark.test.ts (53 tests): 100% critical recall, 0 false positives
+# tests/safety-benchmark.test.ts (67 tests): 100% critical recall, 0 false positives
 ```
 
 ---
 
-## Tech Stack (\$0 Forever)
+## Tech Stack (\$0 Forever, Zero API Keys Required)
 - **Framework:** Next.js 16 (App Router) + TypeScript + Tailwind CSS
-- **APIs (100% Free Public Government Data):** NIH RxNorm, NIH ClinicalTables RxTerms, OpenFDA Drug Labeling
-- **Privacy-First OCR & Voice:** `tesseract.js` WebAssembly (100% on-device; prescription photos never leave the browser) + Browser Web Speech APIs
+- **APIs (Free Public Government Data):** NIH RxNorm, NIH ClinicalTables RxTerms, OpenFDA Drug Labeling
+- **On-Device & Browser APIs:** `tesseract.js` WebAssembly OCR, Web Speech APIs
 - **Testing:** Vitest
 
 ---
@@ -68,7 +51,7 @@ npm test
 ## Run Locally
 ```bash
 npm install
-npm test        # Run the 53-test clinical safety benchmark
+npm test        # Run the 67-test clinical safety benchmark
 npm run dev     # Launch at http://localhost:3000
 ```
 

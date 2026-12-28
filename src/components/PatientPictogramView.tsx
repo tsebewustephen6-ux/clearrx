@@ -540,7 +540,10 @@ export function PatientPictogramView({
 
                         {item.spacingNote && (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-1.5 text-[#92400E]">
-                            <Clock className="h-4 w-4" /> {t.spacingBadge}
+                            <Clock className="h-4 w-4 shrink-0" />
+                            {/4\s*hr|4\+|calcium|iron/i.test(item.spacingNote)
+                              ? t.spacingBadge
+                              : item.spacingNote}
                           </span>
                         )}
                       </div>

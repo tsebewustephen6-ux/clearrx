@@ -81,8 +81,9 @@ export function ClearRxWorkspace() {
   const [clinicNote, setClinicNote] = useState<string>("");
   const [isParsingNote, setIsParsingNote] = useState<boolean>(false);
   const [initialScheduleLang, setInitialScheduleLang] = useState<ScheduleLang>("en");
+  const [hydrated, setHydrated] = useState<boolean>(false);
 
-  // Register offline-first PWA service worker & read QR deep-link query params on mount
+  // Register offline-first PWA service worker & read QR deep-link query params before first API call
   useEffect(() => {
     if (typeof window === "undefined") return;
     if ("serviceWorker" in navigator) {
@@ -123,6 +124,7 @@ export function ClearRxWorkspace() {
         );
       }
     }
+    setHydrated(true);
   }, []);
 
   // Quick Add / Voice / OCR inputs
@@ -199,8 +201,9 @@ export function ClearRxWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (!hydrated) return;
     runAnalysis(medications, patientProfile);
-  }, [medications, patientProfile, runAnalysis]);
+  }, [hydrated, medications, patientProfile, runAnalysis]);
 
   const handleLoadScenario = (scenarioId: string) => {
     const sc = PATIENT_SCENARIOS.find((s) => s.id === scenarioId);

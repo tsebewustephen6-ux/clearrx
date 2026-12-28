@@ -3,7 +3,7 @@ import { PatientScenario } from "./types";
 export const PATIENT_SCENARIOS: PatientScenario[] = [
   {
     id: "warfarin-elderly",
-    label: "Blood Thinner + Everyday Painkiller",
+    label: "Warfarin + Painkiller",
     subtitle: "Elderly patient on Warfarin. Test adding OTC Ibuprofen or Aspirin.",
     badge: "CRITICAL DEMO",
     badgeTone: "critical",
@@ -37,7 +37,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
   },
   {
     id: "hidden-acetaminophen",
-    label: "Hidden Double Acetaminophen",
+    label: "Double Acetaminophen",
     subtitle: "Post-surgery Percocet + OTC NyQuil / Tylenol liver overdose trap",
     badge: "LIVER OVERDOSE",
     badgeTone: "critical",
@@ -64,7 +64,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
   },
   {
     id: "thyroid-spacing",
-    label: "Daily Schedule + Timing Fix",
+    label: "Daily Timing Fix",
     subtitle: "Levothyroxine + Metformin + Atorvastatin + Calcium spacing",
     badge: "AUTO-SCHEDULED",
     badgeTone: "caution",
@@ -105,7 +105,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
   },
   {
     id: "prenatal-safety",
-    label: "Pregnancy + Painkiller Check",
+    label: "Pregnancy + Painkiller",
     subtitle: "Expecting mom on prenatal Iron & Levothyroxine asking about OTC Ibuprofen.",
     badge: "PREGNANCY SAFETY",
     badgeTone: "critical",

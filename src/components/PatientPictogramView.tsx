@@ -201,9 +201,9 @@ export function PatientPictogramView({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-center gap-4">
             <img
-              src="/images/fridge-card-spot.jpg"
+              src="/images/fridge-card-spot.png"
               alt="Daily pill schedule fridge card illustration"
-              className="hidden sm:block h-28 w-28 rounded-2xl object-contain shrink-0 mix-blend-multiply"
+              className="hidden sm:block h-24 w-24 object-contain shrink-0"
             />
             <div>
               <h2 className="font-display text-[26px] sm:text-[30px] font-semibold text-[#1C1917] leading-tight">
@@ -338,7 +338,7 @@ export function PatientPictogramView({
       )}
 
       {/* 4 Unmistakable Time-of-Day Visual Pictogram Blocks */}
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 items-start">
         {slots.map((slot) => {
           const items = result.schedule.filter((s) => s.slot === slot);
           if (items.length === 0) return null;

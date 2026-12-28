@@ -361,9 +361,9 @@ export function ClearRxWorkspace() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
               <img
-                src="/images/hero-clearrx.jpg"
+                src="/images/hero-clearrx.png"
                 alt="Caregiver and older adult organizing daily medicines with sun, meal, and moon icons"
-                className="hidden sm:block h-[92px] w-auto object-contain shrink-0 mix-blend-multiply -my-1"
+                className="hidden sm:block h-[84px] w-auto object-contain shrink-0 -my-1"
               />
               <div className="min-w-0">
                 <h1 className="font-display text-[25px] sm:text-[29px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
@@ -669,41 +669,41 @@ export function ClearRxWorkspace() {
                             >
                               <div className="p-4 space-y-3">
                                 {/* Visual Conflict Equation Strip (Understand in 0.5s!) */}
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-2 p-0.5">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-1.5 p-0.5">
                                     <MedicineFormIcon
                                       form={detectMedicineForm(drugA?.normalizedName ?? alert.drugNames[0], drugA?.dose ?? "", Boolean(drugA?.isOtc))}
                                       tone={isCrit ? "red" : "amber"}
                                       size="sm"
                                     />
-                                    <span className="text-[12px] font-semibold text-[#1C1917] max-w-[96px] truncate">
+                                    <span className="text-[11.5px] font-semibold text-[#1C1917] max-w-[82px] truncate">
                                       {drugA?.rawName ?? alert.drugNames[0]}
                                     </span>
                                   </span>
 
-                                  <Plus className="h-3.5 w-3.5 text-[#78716C] shrink-0" />
+                                  <Plus className="h-3 w-3 text-[#78716C] shrink-0" />
 
-                                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-2 p-0.5">
+                                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-1.5 p-0.5">
                                     <MedicineFormIcon
                                       form={detectMedicineForm(drugB?.normalizedName ?? alert.drugNames[1], drugB?.dose ?? "", Boolean(drugB?.isOtc))}
                                       tone={isCrit ? "red" : "amber"}
                                       size="sm"
                                     />
-                                    <span className="text-[12px] font-semibold text-[#1C1917] max-w-[96px] truncate">
+                                    <span className="text-[11.5px] font-semibold text-[#1C1917] max-w-[82px] truncate">
                                       {drugB?.rawName ?? alert.drugNames[1]}
                                     </span>
                                   </span>
 
-                                  <ArrowRight className="h-3.5 w-3.5 text-[#A8A29E] shrink-0" />
+                                  <ArrowRight className="h-3 w-3 text-[#A8A29E] shrink-0" />
 
                                   <span
-                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10.5px] font-bold ${
                                       isCrit
                                         ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
                                         : "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
                                     }`}
                                   >
-                                    <RiskIcon className="h-3.5 w-3.5" />
+                                    <RiskIcon className="h-3 w-3 shrink-0" />
                                     {risk.shortTag}
                                   </span>
                                 </div>

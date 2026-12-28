@@ -62,7 +62,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
   },
   {
     id: "thyroid-spacing",
-    label: "Multi-Drug Daily Schedule + Timing Fix",
+    label: "Daily Schedule + Timing Fix",
     subtitle: "Levothyroxine + Metformin + Atorvastatin + Calcium spacing",
     badge: "AUTO-SCHEDULED",
     badgeTone: "caution",

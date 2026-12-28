@@ -674,44 +674,67 @@ export function ClearRxWorkspace() {
                             <div
                               key={alert.id}
                               onClick={() => setSelectedAlertId(alert.id)}
-                              className={`rounded-xl border border-l-4 p-4 transition-all cursor-pointer ${
-                                isCrit
-                                  ? isSelected
-                                    ? "bg-[#FEF2F2] border-[#FECACA] border-l-[#DC2626] ring-1 ring-[#DC2626]/40"
-                                    : "bg-[#FEF2F2]/60 border-[#FECACA] border-l-[#DC2626] hover:bg-[#FEF2F2]"
-                                  : isSelected
-                                  ? "bg-[#FFFBEB] border-[#FDE68A] border-l-[#D97706] ring-1 ring-[#D97706]/40"
-                                  : "bg-[#FFFBEB]/60 border-[#FDE68A] border-l-[#D97706] hover:bg-[#FFFBEB]"
+                              className={`rounded-2xl bg-white border transition-all cursor-pointer overflow-hidden ${
+                                isSelected
+                                  ? isCrit
+                                    ? "border-[#FCA5A5] shadow-sm ring-2 ring-[#DC2626]/15"
+                                    : "border-[#FCD34D] shadow-sm ring-2 ring-[#D97706]/15"
+                                  : "border-[#E2E8F0] hover:border-[#CBD5E1]"
                               }`}
                             >
-                              <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                                <span
-                                  className={`whitespace-nowrap shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] ${
-                                    isCrit
-                                      ? "bg-[#DC2626] text-white"
-                                      : "bg-[#D97706] text-white"
-                                  }`}
-                                >
-                                  {alert.severity} · {alert.type.replace("_", " ")}
-                                </span>
-                                <span className="font-mono-tabular rounded-md bg-white/90 border border-[#E2E8F0] px-2 py-0.5 text-[11px] font-semibold text-[#334155]">
-                                  {alert.sharedOrConflictingIngredients.join(" + ")}
-                                </span>
+                              <div className="p-4 space-y-2.5">
+                                <div className="flex items-start gap-3">
+                                  <div
+                                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                                      isCrit
+                                        ? "bg-[#FEF2F2] text-[#DC2626]"
+                                        : "bg-[#FFFBEB] text-[#D97706]"
+                                    }`}
+                                  >
+                                    {isCrit ? (
+                                      <ShieldAlert className="h-4 w-4" />
+                                    ) : (
+                                      <AlertTriangle className="h-4 w-4" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                                      <span
+                                        className={`inline-flex items-center gap-1 uppercase tracking-[0.04em] ${
+                                          isCrit ? "text-[#DC2626]" : "text-[#B45309]"
+                                        }`}
+                                      >
+                                        <span
+                                          className={`h-1.5 w-1.5 rounded-full ${
+                                            isCrit ? "bg-[#DC2626]" : "bg-[#D97706]"
+                                          }`}
+                                        />
+                                        {alert.severity}
+                                      </span>
+                                      <span className="text-[#CBD5E1]">·</span>
+                                      <span className="font-mono-tabular text-[#64748B]">
+                                        {alert.sharedOrConflictingIngredients.join(" + ")}
+                                      </span>
+                                    </div>
+                                    <h3 className="font-display text-[15px] font-bold text-[#0F172A] mt-0.5 leading-snug">
+                                      {alert.title}
+                                    </h3>
+                                  </div>
+                                </div>
+
+                                <p className="text-[13px] text-[#475569] leading-relaxed">
+                                  {alert.plainExplanation}
+                                </p>
                               </div>
-                              <h3 className="font-display text-[15px] font-bold text-[#0F172A]">
-                                {alert.title}
-                              </h3>
-                              <p className="text-[13.5px] text-[#334155] mt-1 leading-relaxed">
-                                {alert.plainExplanation}
-                              </p>
-                              <div className="mt-2.5 pt-2.5 border-t border-black/10 space-y-1.5 text-[12px]">
-                                <div>
-                                  <span className="font-semibold text-[#0F172A]">Action: </span>
+
+                              <div className="bg-[#F8FAFC] border-t border-[#E2E8F0] px-4 py-3 space-y-2">
+                                <p className="text-[12.5px] text-[#0F172A] leading-snug">
+                                  <span className="font-semibold">Next step: </span>
                                   <span className="text-[#334155]">{alert.actionStep}</span>
-                                </div>
-                                <div className="font-mono-tabular text-[11px] text-[#475569] bg-white/80 rounded-md px-2.5 py-1.5 border border-[#E2E8F0]">
+                                </p>
+                                <p className="font-mono-tabular text-[11px] text-[#64748B] leading-relaxed">
                                   {alert.fdaCitation}
-                                </div>
+                                </p>
                               </div>
                             </div>
                           );

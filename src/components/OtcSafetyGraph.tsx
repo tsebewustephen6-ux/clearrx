@@ -347,15 +347,13 @@ export function OtcSafetyGraph({
                   width={176}
                   height={60}
                   rx={14}
-                  fill={fillTint}
+                  fill="#FFFFFF"
                   stroke={borderColor}
-                  strokeWidth={isCrit ? 1.8 : 1.3}
+                  strokeWidth={isCrit ? 1.8 : 1.2}
                 />
-                {/* Left clinical accent bar */}
-                <rect x={-88} y={-20} width={4.5} height={40} rx={2.25} fill={accentColor} />
 
                 {/* Tactile Mini Pill / Capsule / Liquid Bottle Vector Icon */}
-                <g transform="translate(-71, -11)">
+                <g transform="translate(-76, -11)">
                   <rect x={0} y={0} width={22} height={22} rx={7} fill={isCrit ? "#FEE2E2" : isCaut ? "#FEF3C7" : drug.isOtc ? "#ECFDF5" : "#EFF6FF"} />
                   {isLiquid ? (
                     <g transform="translate(6, 4)">

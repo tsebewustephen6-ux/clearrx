@@ -477,9 +477,9 @@ async function lookupOpenFdaLabel(
   fetchedLive: boolean;
 }> {
   const cleanTerm = ingredientOrName.replace(/[^a-zA-Z0-9\s-]/g, "").trim();
-  const query = encodeURIComponent(`openfda.generic_name:"${cleanTerm}"+OR+openfda.brand_name:"${cleanTerm}"`);
-  const url = `https://api.fda.gov/drug/label.json?search=${query}&limit=1`;
-  const res = await fetchWithTimeout(url, 4000);
+  const encodedTerm = encodeURIComponent(`"${cleanTerm}"`);
+  const url = `https://api.fda.gov/drug/label.json?search=openfda.generic_name:${encodedTerm}+OR+openfda.brand_name:${encodedTerm}&limit=1`;
+  const res = await fetchWithTimeout(url, 4500);
   if (!res) return { fetchedLive: false };
 
   try {

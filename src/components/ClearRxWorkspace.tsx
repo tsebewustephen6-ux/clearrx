@@ -6,9 +6,11 @@ import {
   AlertTriangle,
   BookOpen,
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   ExternalLink,
   HeartHandshake,
   Loader2,
@@ -66,6 +68,27 @@ export function ClearRxWorkspace() {
   const [newDrugDose, setNewDrugDose] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+
+  const handleCopyCaregiverSummary = () => {
+    if (!result || typeof navigator === "undefined" || !navigator.clipboard) return;
+    const lines: string[] = [
+      `ClearRx Medication Safety Summary (${result.overallSeverity})`,
+      `Active Meds: ${result.drugs.map((d) => `${d.normalizedName} (${d.dose})`).join(", ")}`,
+    ];
+    if (result.alerts.length > 0) {
+      lines.push(
+        "Safety Alerts:",
+        ...result.alerts.map((a) => `- [${a.severity}] ${a.title}: ${a.actionStep}`)
+      );
+    } else {
+      lines.push("No high-severity drug conflicts detected.");
+    }
+    lines.push("Disclaimer: Educational medication-literacy tool — confirm with a licensed pharmacist.");
+    navigator.clipboard.writeText(lines.join("\n"));
+    setCopiedSummary(true);
+    setTimeout(() => setCopiedSummary(false), 2200);
+  };
 
   const runAnalysis = useCallback(async (meds: MedicationInput[]) => {
     if (meds.length === 0) {
@@ -308,6 +331,23 @@ export function ClearRxWorkspace() {
               >
                 <Sparkles className="h-4 w-4" />
                 {mode === "patient" ? "Open Safety Graph" : "Launch 1-Tap Patient Card"}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyCaregiverSummary}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#CBD5E1] hover:border-[#2563EB] text-[#0F172A] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {copiedSummary ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#059669]" />
+                    Copied for WhatsApp / SMS
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 text-[#2563EB]" />
+                    Share Caregiver Summary
+                  </>
+                )}
               </button>
               <button
                 type="button"
@@ -575,17 +615,17 @@ export function ClearRxWorkspace() {
                             <div
                               key={alert.id}
                               onClick={() => setSelectedAlertId(alert.id)}
-                              className={`rounded-xl border p-4 transition-all cursor-pointer ${
+                              className={`rounded-xl border border-l-4 p-4 transition-all cursor-pointer ${
                                 isCrit
                                   ? isSelected
-                                    ? "bg-[#FEF2F2] border-[#DC2626] ring-1 ring-[#DC2626]"
-                                    : "bg-[#FEF2F2]/60 border-[#FECACA] hover:border-[#DC2626]"
+                                    ? "bg-[#FEF2F2] border-[#FECACA] border-l-[#DC2626] ring-1 ring-[#DC2626]/40"
+                                    : "bg-[#FEF2F2]/60 border-[#FECACA] border-l-[#DC2626] hover:bg-[#FEF2F2]"
                                   : isSelected
-                                  ? "bg-[#FFFBEB] border-[#D97706] ring-1 ring-[#D97706]"
-                                  : "bg-[#FFFBEB]/60 border-[#FDE68A] hover:border-[#D97706]"
+                                  ? "bg-[#FFFBEB] border-[#FDE68A] border-l-[#D97706] ring-1 ring-[#D97706]/40"
+                                  : "bg-[#FFFBEB]/60 border-[#FDE68A] border-l-[#D97706] hover:bg-[#FFFBEB]"
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-2 mb-1">
+                              <div className="flex flex-wrap items-center gap-2 mb-1.5">
                                 <span
                                   className={`whitespace-nowrap shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] ${
                                     isCrit
@@ -595,7 +635,7 @@ export function ClearRxWorkspace() {
                                 >
                                   {alert.severity} · {alert.type.replace("_", " ")}
                                 </span>
-                                <span className="font-mono-tabular text-[11px] font-semibold text-[#475569]">
+                                <span className="font-mono-tabular rounded-md bg-white/90 border border-[#E2E8F0] px-2 py-0.5 text-[11px] font-semibold text-[#334155]">
                                   {alert.sharedOrConflictingIngredients.join(" + ")}
                                 </span>
                               </div>

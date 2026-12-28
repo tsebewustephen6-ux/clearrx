@@ -17,7 +17,7 @@ interface OtcSafetyGraphProps {
 
 function formatShortDose(dose: string): string {
   const clean = dose.replace(/\([^)]*\)/g, "").trim();
-  return clean.length > 14 ? clean.slice(0, 13) + "…" : clean;
+  return clean.length > 13 ? clean.slice(0, 12) + "…" : clean;
 }
 
 export function OtcSafetyGraph({
@@ -29,18 +29,14 @@ export function OtcSafetyGraph({
   onRemoveDrug,
   isLoading,
 }: OtcSafetyGraphProps) {
-  const width = 680;
+  const width = 700;
   const rxDrugs = drugs.filter((d) => !d.isOtc);
   const otcDrugs = drugs.filter((d) => d.isOtc);
   const maxColCount = Math.max(rxDrugs.length, otcDrugs.length, 1);
-  const height = Math.max(360, maxColCount * 96 + 90);
+  const height = Math.max(368, maxColCount * 98 + 94);
 
-  // Mathematically collision-free bipartite layout:
-  // Active Prescriptions on the left column (x=122), OTC / Tested Pharmacy Drugs on the right column (x=558).
-  // Wide 436px open center channel guarantees zero node overlaps and zero hidden conflict badges.
   const positions = new Map<string, { x: number; y: number }>();
-
-  const topPad = 76;
+  const topPad = 82;
   const bottomPad = 48;
   const usableH = height - topPad - bottomPad;
 
@@ -55,13 +51,12 @@ export function OtcSafetyGraph({
   };
 
   if (otcDrugs.length > 0 && rxDrugs.length > 0) {
-    placeColumn(rxDrugs, 122);
-    placeColumn(otcDrugs, 558);
+    placeColumn(rxDrugs, 128);
+    placeColumn(otcDrugs, 572);
   } else {
-    // All Rx or all OTC: split evenly left & right so chords stay 100% open
     const mid = Math.ceil(drugs.length / 2);
-    placeColumn(drugs.slice(0, mid), 122);
-    placeColumn(drugs.slice(mid), 558);
+    placeColumn(drugs.slice(0, mid), 128);
+    placeColumn(drugs.slice(mid), 572);
   }
 
   const criticalDrugIds = new Set<string>();
@@ -76,7 +71,6 @@ export function OtcSafetyGraph({
     }
   }
 
-  // Group alerts by drug pair so multiple alerts on the same edge combine into 1 crisp badge
   const pairAlerts = new Map<string, SafetyAlert[]>();
   for (const alert of alerts) {
     const pairKey = [...alert.drugIds].sort().join("::");
@@ -89,38 +83,40 @@ export function OtcSafetyGraph({
 
   return (
     <div className="clinical-card rounded-2xl p-5 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
-            <h2 className="font-display text-[18px] font-semibold text-[#0F172A]">
+      {/* Crisp Non-Squeezed Header */}
+      <div className="space-y-2.5 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB] ring-4 ring-[#EFF6FF]" />
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#0F172A]">
               Interactive Live OTC Safety Graph
             </h2>
           </div>
-          <p className="text-[13px] text-[#475569] mt-0.5">
-            Tap any common pharmacy medicine below to test live conflicts against active prescriptions.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-medium text-[#64748B]">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#DC2626]" /> Critical
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D97706]" /> Caution
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#059669]" /> Safe
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB]" /> Rx
+            </span>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-[#64748B] shrink-0">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#DC2626]" /> Critical
-          </span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D97706]" /> Caution
-          </span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#059669]" /> Safe / Clear
-          </span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB]" /> Rx Core
-          </span>
-        </div>
+        <p className="text-[13.5px] text-[#475569]">
+          Tap any common pharmacy medicine below to simulate real-time conflicts against active prescriptions.
+        </p>
       </div>
 
       {/* What-If OTC Test Chips */}
-      <div className="mb-4">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B] mb-2">
-          + Test Common Over-the-Counter (OTC) Drug
+      <div className="mb-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+        <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#64748B] mb-2">
+          + Simulate Over-the-Counter (OTC) Pharmacy Addition
         </div>
         <div className="flex flex-wrap gap-2">
           {COMMON_OTC_CHIPS.map((chip) => {
@@ -131,13 +127,13 @@ export function OtcSafetyGraph({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onToggleOtc(chip.name, chip.dose, chip.frequency)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all cursor-pointer border whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
                   isAdded
-                    ? "bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF]"
-                    : "bg-white border-[#CBD5E1] text-[#0F172A] hover:border-[#2563EB] hover:bg-[#F8FAFC]"
+                    ? "bg-[#2563EB] border-[#2563EB] text-white shadow-xs"
+                    : "bg-white border-[#CBD5E1] text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB]"
                 }`}
               >
-                {isAdded ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5 text-[#2563EB]" />}
+                {isAdded ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                 <span>{chip.name}</span>
               </button>
             );
@@ -145,22 +141,37 @@ export function OtcSafetyGraph({
         </div>
       </div>
 
-      {/* Collision-Free Bipartite Clinical Graph */}
-      <div className="relative rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] overflow-hidden">
+      {/* High-Craft Clinical Dot-Grid Bipartite Graph */}
+      <div className="relative rounded-2xl bg-[#FAFBFD] border border-[#E2E8F0] overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto max-h-[440px] select-none"
+          className="w-full h-auto max-h-[450px] select-none"
           role="img"
           aria-label="Interactive medication conflict graph"
         >
-          {/* Subtle architectural lane backgrounds & headers */}
-          <rect x={22} y={14} width={200} height={height - 28} rx={14} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
-          <rect x={458} y={14} width={200} height={height - 28} rx={14} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
+          <defs>
+            <pattern id="clinical-dots" width="18" height="18" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1" fill="#CBD5E1" opacity="0.55" />
+            </pattern>
+            <filter id="node-shadow" x="-12%" y="-15%" width="124%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3.5" floodColor="#0F172A" floodOpacity="0.07" />
+            </filter>
+            <filter id="badge-shadow" x="-15%" y="-25%" width="130%" height="160%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#0F172A" floodOpacity="0.09" />
+            </filter>
+          </defs>
 
-          <text x={122} y={36} textAnchor="middle" fill="#64748B" fontSize="10" fontWeight="700" letterSpacing="0.06em">
+          {/* Subtle architectural dot-grid canvas */}
+          <rect x={0} y={0} width={width} height={height} fill="url(#clinical-dots)" />
+
+          {/* Clean Lane Containers */}
+          <rect x={22} y={16} width={212} height={height - 32} rx={16} fill="#FFFFFF" fillOpacity="0.88" stroke="#E2E8F0" strokeWidth="1" />
+          <rect x={466} y={16} width={212} height={height - 32} rx={16} fill="#FFFFFF" fillOpacity="0.88" stroke="#E2E8F0" strokeWidth="1" />
+
+          <text x={128} y={39} textAnchor="middle" fill="#475569" fontSize="10" fontWeight="700" letterSpacing="0.08em">
             ACTIVE PRESCRIPTIONS
           </text>
-          <text x={558} y={36} textAnchor="middle" fill="#64748B" fontSize="10" fontWeight="700" letterSpacing="0.06em">
+          <text x={572} y={39} textAnchor="middle" fill="#475569" fontSize="10" fontWeight="700" letterSpacing="0.08em">
             OTC / PHARMACY CHECK
           </text>
 
@@ -174,17 +185,18 @@ export function OtcSafetyGraph({
                 return (
                   <path
                     key={`safe-${rx.id}-${otc.id}`}
-                    d={`M ${p1.x + 82} ${p1.y} C ${p1.x + 180} ${p1.y}, ${p2.x - 180} ${p2.y}, ${p2.x - 82} ${p2.y}`}
+                    d={`M ${p1.x + 88} ${p1.y} C ${p1.x + 190} ${p1.y}, ${p2.x - 190} ${p2.y}, ${p2.x - 88} ${p2.y}`}
                     fill="none"
-                    stroke="#CBD5E1"
+                    stroke="#94A3B8"
                     strokeWidth="1.5"
                     strokeDasharray="4 4"
+                    opacity="0.55"
                   />
                 );
               })
             )}
 
-          {/* Curved Bezier Conflict / Timing Edges (Zero overlaps, zero hidden badges) */}
+          {/* Curved Bezier Conflict / Timing Edges with Endpoint Terminals */}
           {Array.from(pairAlerts.entries()).map(([pairKey, groupAlerts], edgeIdx) => {
             const primary = groupAlerts[0];
             const pA = positions.get(primary.drugIds[0]);
@@ -193,30 +205,33 @@ export function OtcSafetyGraph({
 
             const isCritical = groupAlerts.some((a) => a.severity === "CRITICAL");
             const isSelected = groupAlerts.some((a) => a.id === selectedAlertId);
+            const strokeHex = isCritical ? "#DC2626" : "#D97706";
 
-            // Connect from inner edge of left node to inner edge of right node (or smooth arc if same column)
             const sameColumn = Math.abs(pA.x - pB.x) < 10;
             let pathD = "";
-            let bx = 340;
+            let bx = 350;
             let by = (pA.y + pB.y) / 2;
+            let startPt = { x: pA.x, y: pA.y };
+            let endPt = { x: pB.x, y: pB.y };
 
             if (sameColumn) {
-              const dir = pA.x < 340 ? 1 : -1;
-              const xEdge = pA.x + dir * 82;
-              const arcX = xEdge + dir * (110 + edgeIdx * 24);
+              const dir = pA.x < 350 ? 1 : -1;
+              const xEdge = pA.x + dir * 88;
+              const arcX = xEdge + dir * (115 + edgeIdx * 24);
+              startPt = { x: xEdge, y: pA.y };
+              endPt = { x: xEdge, y: pB.y };
               pathD = `M ${xEdge} ${pA.y} C ${arcX} ${pA.y}, ${arcX} ${pB.y}, ${xEdge} ${pB.y}`;
-              bx = xEdge + dir * (84 + edgeIdx * 18);
+              bx = xEdge + dir * (88 + edgeIdx * 18);
               by = (pA.y + pB.y) / 2;
             } else {
               const left = pA.x < pB.x ? pA : pB;
               const right = pA.x < pB.x ? pB : pA;
-              const x1 = left.x + 82;
-              const x2 = right.x - 82;
-              const cx1 = x1 + 115;
-              const cx2 = x2 - 115;
-              pathD = `M ${x1} ${left.y} C ${cx1} ${left.y}, ${cx2} ${right.y}, ${x2} ${right.y}`;
-              // Stagger badge slightly along X when multiple edges cross the center channel
-              const t = 0.5 + (edgeIdx % 2 === 0 ? -0.06 : 0.06);
+              const x1 = left.x + 88;
+              const x2 = right.x - 88;
+              startPt = { x: x1, y: left.y };
+              endPt = { x: x2, y: right.y };
+              pathD = `M ${x1} ${left.y} C ${x1 + 115} ${left.y}, ${x2 - 115} ${right.y}, ${x2} ${right.y}`;
+              const t = 0.5 + (edgeIdx % 2 === 0 ? -0.055 : 0.055);
               bx = (1 - t) * x1 + t * x2;
               by = (1 - t) * left.y + t * right.y;
             }
@@ -230,7 +245,7 @@ export function OtcSafetyGraph({
                 ? "SPACE 4 HRS"
                 : "CONFLICT";
 
-            const badgeWidth = Math.max(92, badgeLabel.length * 6.5 + 18);
+            const badgeWidth = Math.max(96, badgeLabel.length * 6.7 + 22);
 
             return (
               <g
@@ -238,93 +253,139 @@ export function OtcSafetyGraph({
                 onClick={() => onSelectAlert(primary.id)}
                 className="cursor-pointer"
               >
+                {/* Soft outer halo behind selected/critical path */}
                 <path
                   d={pathD}
                   fill="none"
-                  stroke={isCritical ? "#DC2626" : "#D97706"}
-                  strokeWidth={isSelected ? 3.8 : 2.6}
+                  stroke={strokeHex}
+                  strokeWidth={isSelected ? 10 : 7}
+                  opacity={isSelected ? 0.16 : 0.09}
+                />
+                <path
+                  d={pathD}
+                  fill="none"
+                  stroke={strokeHex}
+                  strokeWidth={isSelected ? 3.4 : 2.5}
                   strokeDasharray={isCritical ? undefined : "6 4"}
                   className={isCritical ? "animate-conflict-edge" : ""}
                 />
-                <rect
-                  x={bx - badgeWidth / 2}
-                  y={by - 12}
-                  width={badgeWidth}
-                  height={24}
-                  rx={12}
-                  fill={isCritical ? "#FEF2F2" : "#FFFBEB"}
-                  stroke={isCritical ? "#DC2626" : "#D97706"}
-                  strokeWidth="1.3"
-                />
-                <text
-                  x={bx}
-                  y={by + 3.5}
-                  textAnchor="middle"
-                  fill={isCritical ? "#991B1B" : "#92400E"}
-                  fontSize="9.5"
-                  fontWeight="700"
-                >
-                  {badgeLabel}
-                </text>
+                {/* Crisp endpoint port dots */}
+                <circle cx={startPt.x} cy={startPt.y} r={4} fill={strokeHex} stroke="#FFFFFF" strokeWidth="1.5" />
+                <circle cx={endPt.x} cy={endPt.y} r={4} fill={strokeHex} stroke="#FFFFFF" strokeWidth="1.5" />
+
+                <g filter="url(#badge-shadow)">
+                  <rect
+                    x={bx - badgeWidth / 2}
+                    y={by - 13}
+                    width={badgeWidth}
+                    height={26}
+                    rx={13}
+                    fill={isCritical ? "#DC2626" : "#FFFBEB"}
+                    stroke={strokeHex}
+                    strokeWidth="1.4"
+                  />
+                  <text
+                    x={bx}
+                    y={by + 3.5}
+                    textAnchor="middle"
+                    fill={isCritical ? "#FFFFFF" : "#92400E"}
+                    fontSize="9.5"
+                    fontWeight="700"
+                    letterSpacing="0.03em"
+                  >
+                    {badgeLabel}
+                  </text>
+                </g>
               </g>
             );
           })}
 
-          {/* Drug Nodes */}
+          {/* Tactile Clinical Drug Nodes with Left Status Rail & Micro-Badge */}
           {drugs.map((drug) => {
             const pos = positions.get(drug.id);
             if (!pos) return null;
             const isCrit = criticalDrugIds.has(drug.id);
             const isCaut = !isCrit && cautionDrugIds.has(drug.id);
-            const strokeColor = isCrit
+            const accentColor = isCrit
               ? "#DC2626"
               : isCaut
               ? "#D97706"
               : drug.isOtc
               ? "#059669"
               : "#2563EB";
-            const fillTint = isCrit
-              ? "#FEF2F2"
+            const borderColor = isCrit
+              ? "#FCA5A5"
               : isCaut
-              ? "#FFFBEB"
+              ? "#FCD34D"
+              : drug.isOtc
+              ? "#A7F3D0"
+              : "#BFDBFE";
+            const fillTint = isCrit
+              ? "#FFF5F5"
+              : isCaut
+              ? "#FFFDF5"
               : "#FFFFFF";
 
             const shortLabel =
-              drug.normalizedName.length > 20
-                ? drug.normalizedName.slice(0, 19) + "…"
+              drug.normalizedName.length > 18
+                ? drug.normalizedName.slice(0, 17) + "…"
                 : drug.normalizedName;
 
             return (
-              <g key={drug.id} transform={`translate(${pos.x}, ${pos.y})`}>
+              <g key={drug.id} transform={`translate(${pos.x}, ${pos.y})`} filter="url(#node-shadow)">
                 <rect
-                  x={-82}
-                  y={-28}
-                  width={164}
-                  height={56}
+                  x={-88}
+                  y={-30}
+                  width={176}
+                  height={60}
                   rx={14}
                   fill={fillTint}
-                  stroke={strokeColor}
-                  strokeWidth={isCrit ? 2.2 : 1.6}
+                  stroke={borderColor}
+                  strokeWidth={isCrit ? 1.8 : 1.3}
                 />
+                {/* Left clinical accent bar */}
+                <rect x={-88} y={-20} width={4.5} height={40} rx={2.25} fill={accentColor} />
+
+                {/* Drug Title */}
                 <text
-                  x={0}
-                  y={-5}
-                  textAnchor="middle"
+                  x={-74}
+                  y={-6}
+                  textAnchor="start"
                   fill="#0F172A"
-                  fontSize="11.5"
+                  fontSize="12"
                   fontWeight="700"
                 >
                   {shortLabel}
                 </text>
+
+                {/* Rx / OTC Micro-Pill + Monospace Dose */}
+                <rect
+                  x={-74}
+                  y={5}
+                  width={drug.isOtc ? 32 : 24}
+                  height={16}
+                  rx={5}
+                  fill={drug.isOtc ? "#ECFDF5" : "#EFF6FF"}
+                />
                 <text
-                  x={0}
-                  y={13}
+                  x={drug.isOtc ? -58 : -62}
+                  y={16}
                   textAnchor="middle"
+                  fill={drug.isOtc ? "#065F46" : "#1E40AF"}
+                  fontSize="8.5"
+                  fontWeight="700"
+                >
+                  {drug.isOtc ? "OTC" : "Rx"}
+                </text>
+                <text
+                  x={drug.isOtc ? -36 : -44}
+                  y={16.5}
+                  textAnchor="start"
                   fill="#475569"
                   fontSize="9.5"
                   fontFamily="var(--font-mono), monospace"
+                  fontWeight="500"
                 >
-                  {drug.isOtc ? "OTC · " : "Rx · "}
                   {formatShortDose(drug.dose)}
                 </text>
               </g>
@@ -333,13 +394,13 @@ export function OtcSafetyGraph({
         </svg>
 
         {/* Quick Status Footer inside Graph Well */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-white border-t border-[#E2E8F0] text-[12px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-white border-t border-[#E2E8F0] text-[12px]">
           <div className="flex items-center gap-2 text-[#475569]">
             {alerts.some((a) => a.severity === "CRITICAL") ? (
               <>
                 <ShieldAlert className="h-4 w-4 shrink-0 text-[#DC2626]" />
                 <span className="font-semibold text-[#991B1B]">
-                  Click any red conflict badge above to inspect official FDA evidence.
+                  Click any red conflict pill above to inspect official FDA evidence.
                 </span>
               </>
             ) : alerts.length > 0 ? (
@@ -353,7 +414,7 @@ export function OtcSafetyGraph({
               <>
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
                 <span className="font-medium text-[#065F46]">
-                  No high-severity interactions detected across active nodes. Try adding Ibuprofen or NyQuil!
+                  No high-severity interactions detected. Try simulating Ibuprofen or NyQuil!
                 </span>
               </>
             )}
@@ -365,7 +426,7 @@ export function OtcSafetyGraph({
                 type="button"
                 onClick={() => onRemoveDrug(d.id)}
                 title={`Remove ${d.normalizedName}`}
-                className="inline-flex items-center gap-1 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {d.rawName}
                 <X className="h-3 w-3" />

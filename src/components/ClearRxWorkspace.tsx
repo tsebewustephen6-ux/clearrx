@@ -453,103 +453,50 @@ export function ClearRxWorkspace() {
           </div>
         </section>
 
-        {/* Top Safety Verdict Banner + 4 Clinical KPI Mini-Tiles */}
+        {/* Slim 1-Line Clinical Status Strip (Zero bulky banner or KPI box clutter) */}
         {result && (
-          <section
-            className={`rounded-2xl border p-4 sm:p-5 transition-colors ${
-              result.overallSeverity === "CRITICAL"
-                ? "bg-[#FEF2F2] border-[#FECACA]"
-                : result.overallSeverity === "CAUTION"
-                ? "bg-[#FFFBEB] border-[#FDE68A]"
-                : "bg-[#ECFDF5] border-[#A7F3D0]"
-            }`}
-          >
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div
-                  className={`shrink-0 rounded-xl p-2.5 text-white ${
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold border ${
+                  result.overallSeverity === "CRITICAL"
+                    ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+                    : result.overallSeverity === "CAUTION"
+                    ? "bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]"
+                    : "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
                     result.overallSeverity === "CRITICAL"
                       ? "bg-[#DC2626]"
                       : result.overallSeverity === "CAUTION"
                       ? "bg-[#D97706]"
                       : "bg-[#059669]"
                   }`}
-                >
-                  {result.overallSeverity === "CRITICAL" ? (
-                    <ShieldAlert className="h-6 w-6" />
-                  ) : result.overallSeverity === "CAUTION" ? (
-                    <AlertTriangle className="h-6 w-6" />
-                  ) : (
-                    <CheckCircle2 className="h-6 w-6" />
-                  )}
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`font-display text-[19px] sm:text-[21px] font-bold ${
-                        result.overallSeverity === "CRITICAL"
-                          ? "text-[#991B1B]"
-                          : result.overallSeverity === "CAUTION"
-                          ? "text-[#92400E]"
-                          : "text-[#065F46]"
-                      }`}
-                    >
-                      {result.overallSeverity === "CRITICAL"
-                        ? `${result.alerts.filter((a) => a.severity === "CRITICAL").length} Critical Medication Conflict(s) Detected`
-                        : result.overallSeverity === "CAUTION"
-                        ? `${result.alerts.length} Caution / Timing Adjustment(s) Found`
-                        : `All ${result.drugs.length} Medications Cleared — No Major Conflicts`}
-                    </span>
-                    {isLoading && <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />}
-                  </div>
-                  <p className="text-[13.5px] text-[#334155] mt-0.5">
-                    {activeScenario?.patientContext ??
-                      "Live verification across NIH RxNorm normalization, OpenFDA drug labels, and ClearRx's escalate-only safety floor."}
-                  </p>
-                </div>
-              </div>
-
-              {/* 4 Monospace Clinical KPI Tiles */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
-                    Active Meds
-                  </div>
-                  <div className="font-mono-tabular text-[18px] font-bold text-[#0F172A]">
-                    {result.drugs.length}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
-                    Safety Alerts
-                  </div>
-                  <div
-                    className={`font-mono-tabular text-[18px] font-bold ${
-                      result.alerts.length > 0 ? "text-[#DC2626]" : "text-[#059669]"
-                    }`}
-                  >
-                    {result.alerts.length}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
-                    Pipeline
-                  </div>
-                  <div className="font-mono-tabular text-[18px] font-bold text-[#0F172A]">
-                    {totalPipelineMs}ms
-                  </div>
-                </div>
-                <div className="rounded-xl bg-white border border-[#E2E8F0] px-3 py-2">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
-                    50-Case Recall
-                  </div>
-                  <div className="font-mono-tabular text-[18px] font-bold text-[#059669]">
-                    100%
-                  </div>
-                </div>
-              </div>
+                />
+                {result.overallSeverity === "CRITICAL"
+                  ? `${result.alerts.filter((a) => a.severity === "CRITICAL").length} Critical Conflict`
+                  : result.overallSeverity === "CAUTION"
+                  ? `${result.alerts.length} Caution`
+                  : "Cleared · No Major Conflicts"}
+              </span>
+              {activeScenario?.patientContext && (
+                <span className="text-[#475569] truncate max-w-2xl">
+                  {activeScenario.patientContext}
+                </span>
+              )}
+              {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />}
             </div>
-          </section>
+
+            <div className="flex items-center gap-3 font-mono-tabular text-[11.5px] text-[#64748B] shrink-0">
+              <span>{result.drugs.length} meds</span>
+              <span>·</span>
+              <span>{totalPipelineMs}ms</span>
+              <span>·</span>
+              <span className="text-[#059669] font-semibold">50/50 recall</span>
+            </div>
+          </div>
         )}
 
         {/* MAIN WORKSPACE: Patient Pictogram Mode OR Caregiver Clinical Mode */}

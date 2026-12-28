@@ -42,7 +42,7 @@ import {
   FEASIBILITY_OBSTACLES,
   PATIENT_SCENARIOS,
 } from "@/lib/scenarios";
-import { AnalysisResult, MedicationInput, PatientProfile } from "@/lib/types";
+import { AnalysisResult, MedicationInput, PatientProfile, ScheduleLang } from "@/lib/types";
 
 type AppMode = "caregiver" | "patient";
 
@@ -80,6 +80,50 @@ export function ClearRxWorkspace() {
   const [showNoteParser, setShowNoteParser] = useState<boolean>(false);
   const [clinicNote, setClinicNote] = useState<string>("");
   const [isParsingNote, setIsParsingNote] = useState<boolean>(false);
+  const [initialScheduleLang, setInitialScheduleLang] = useState<ScheduleLang>("en");
+
+  // Register offline-first PWA service worker & read QR deep-link query params on mount
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const medsParam = params.get("meds");
+    const profileParam = params.get("profile");
+    const langParam = params.get("lang");
+    const modeParam = params.get("mode");
+
+    if (langParam === "en" || langParam === "es" || langParam === "fr" || langParam === "tw") {
+      setInitialScheduleLang(langParam);
+    }
+    if (profileParam === "adult" || profileParam === "pregnant" || profileParam === "child") {
+      setPatientProfile(profileParam);
+    }
+    if (modeParam === "patient") {
+      setMode("patient");
+    }
+    if (medsParam) {
+      const parsed = medsParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 12);
+      if (parsed.length > 0) {
+        setActiveScenarioId("custom");
+        setMedications(
+          parsed.map((name, i) => ({
+            id: `qr-${name.toLowerCase().replace(/\s+/g, "-")}-${i}`,
+            rawName: name,
+            isOtc: ["ibuprofen", "aspirin", "tylenol", "nyquil", "naproxen", "tums", "iron", "calcium", "benadryl"].some((k) =>
+              name.toLowerCase().includes(k)
+            ),
+          }))
+        );
+      }
+    }
+  }, []);
 
   // Quick Add / Voice / OCR inputs
   const [newDrugName, setNewDrugName] = useState("");
@@ -545,6 +589,7 @@ export function ClearRxWorkspace() {
         {mode === "patient" && result ? (
           <PatientPictogramView
             result={result}
+            initialLang={initialScheduleLang}
             onSwitchToCaregiver={() => setMode("caregiver")}
           />
         ) : (
@@ -991,6 +1036,26 @@ export function ClearRxWorkspace() {
                             )}
                           </div>
                         </div>
+
+                        {drug.activeRecall && (
+                          <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[11.5px] text-[#991B1B]">
+                            <div className="flex items-center justify-between gap-2 font-bold">
+                              <span>Active FDA Recall ({drug.activeRecall.classification})</span>
+                              <span className="font-medium text-[#7F1D1D]">{drug.activeRecall.date}</span>
+                            </div>
+                            <p className="mt-1 text-[#7F1D1D] leading-snug line-clamp-2">
+                              {drug.activeRecall.reason}
+                            </p>
+                            <a
+                              href={drug.activeRecall.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 mt-1 font-semibold text-[#991B1B] underline"
+                            >
+                              FDA Enforcement Notice <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        )}
 
                         {(drug.fdaWarnings.boxedWarning || drug.fdaWarnings.interactionsSnippet) && (
                           <details className="rounded-xl bg-white border border-[#E7E5E0] px-3 py-2 text-[12px] text-[#57534E] group">

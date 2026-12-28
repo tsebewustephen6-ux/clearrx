@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  BellPlus,
+  Check,
   CheckCircle2,
   Clock,
   Droplets,
   Globe,
+  Link2,
   Moon,
   Plus,
   Printer,
@@ -18,17 +21,20 @@ import {
   VolumeX,
   ArrowRight,
 } from "lucide-react";
+import QRCode from "qrcode";
 import {
   MedicineFormIcon,
   detectMedicineForm,
   getPurposeMeta,
   getRiskMeta,
 } from "@/components/MedicationPictograms";
+import { downloadMedicationIcs } from "@/lib/calendar-export";
 import { SCHEDULE_I18N } from "@/lib/i18n";
 import { AnalysisResult, ScheduleLang, TimeSlot } from "@/lib/types";
 
 interface PatientPictogramViewProps {
   result: AnalysisResult;
+  initialLang?: ScheduleLang;
   onSwitchToCaregiver: () => void;
 }
 
@@ -84,13 +90,61 @@ const SLOT_META: Record<
 
 export function PatientPictogramView({
   result,
+  initialLang = "en",
   onSwitchToCaregiver,
 }: PatientPictogramViewProps) {
   const [takenKeys, setTakenKeys] = useState<Record<string, boolean>>({});
-  const [lang, setLang] = useState<ScheduleLang>("en");
+  const [lang, setLang] = useState<ScheduleLang>(initialLang);
+
+  useEffect(() => {
+    setLang(initialLang);
+  }, [initialLang]);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
   const [activeSentence, setActiveSentence] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [copiedHandoff, setCopiedHandoff] = useState(false);
+
+  const buildHandoffUrl = () => {
+    const base =
+      typeof window !== "undefined" && window.location.hostname !== "localhost"
+        ? window.location.origin
+        : "https://clearrx-one.vercel.app";
+    const medsParam = result.drugs.map((d) => d.rawName).join(",");
+    const params = new URLSearchParams({
+      profile: result.patientProfile,
+      lang,
+      mode: "patient",
+      meds: medsParam,
+    });
+    return `${base}/?${params.toString()}`;
+  };
+
+  useEffect(() => {
+    let active = true;
+    const url = buildHandoffUrl();
+    QRCode.toDataURL(url, {
+      width: 240,
+      margin: 1,
+      color: { dark: "#0F766E", light: "#FFFFFF" },
+    })
+      .then((dataUrl) => {
+        if (active) setQrDataUrl(dataUrl);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [result.drugs, result.patientProfile, lang]);
+
+  const handleCopyHandoffLink = () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    navigator.clipboard.writeText(buildHandoffUrl());
+    setCopiedHandoff(true);
+    setTimeout(() => setCopiedHandoff(false), 2000);
+  };
 
   const t = SCHEDULE_I18N[lang];
   const criticalAlerts = result.alerts.filter((a) => a.severity === "CRITICAL");
@@ -273,6 +327,15 @@ export function PatientPictogramView({
                   {t.listen}
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => downloadMedicationIcs(result.schedule)}
+              className="min-h-[54px] inline-flex items-center justify-center gap-2 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-5 py-3 text-[15px] font-semibold text-[#115E59] hover:bg-[#CCFBF1] transition-colors cursor-pointer"
+            >
+              <BellPlus className="h-5 w-5" />
+              {t.alarms}
             </button>
 
             <button
@@ -503,27 +566,67 @@ export function PatientPictogramView({
         })}
       </div>
 
-      {/* Printable Pharmacist Questions */}
+      {/* Printable Pharmacist Questions + Branded Scannable QR Handoff Card */}
       <div className="clinical-card rounded-[24px] p-5 sm:p-6 bg-white">
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <h3 className="font-display text-[20px] font-semibold text-[#1C1917]">
-            {t.askPharmacist}
-          </h3>
-          <button
-            type="button"
-            onClick={onSwitchToCaregiver}
-            className="no-print text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
-          >
-            {t.backToChecker}
-          </button>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="font-display text-[20px] font-semibold text-[#1C1917]">
+                {t.askPharmacist}
+              </h3>
+              <button
+                type="button"
+                onClick={onSwitchToCaregiver}
+                className="no-print text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+              >
+                {t.backToChecker}
+              </button>
+            </div>
+            <ol className="space-y-2 list-decimal list-inside text-[15.5px] text-[#44403C]">
+              {result.pharmacistQuestions.map((q, idx) => (
+                <li key={idx} className="leading-relaxed">
+                  {q}
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {/* Dynamic Deep-Link QR Code (Encodes regimen, profile & language right in URL!) */}
+          {qrDataUrl && (
+            <div className="shrink-0 flex items-center gap-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-3.5 md:max-w-[300px]">
+              <img
+                src={qrDataUrl}
+                alt="QR code to open and hear this medication schedule on any phone"
+                width={96}
+                height={96}
+                className="w-[96px] h-[96px] flex-none rounded-xl border border-[#E7E5E0] bg-white p-1"
+              />
+              <div className="min-w-0 space-y-1.5">
+                <div className="font-display text-[14px] font-semibold text-[#1C1917] leading-snug">
+                  {t.scanQrTitle}
+                </div>
+                <p className="text-[12px] text-[#78716C] leading-snug">
+                  {t.scanQrSub}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCopyHandoffLink}
+                  className="no-print inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                >
+                  {copiedHandoff ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" /> {t.linkCopied}
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-3.5 w-3.5" /> {t.copyLink}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
-        <ol className="space-y-2 list-decimal list-inside text-[15.5px] text-[#44403C]">
-          {result.pharmacistQuestions.map((q, idx) => (
-            <li key={idx} className="leading-relaxed">
-              {q}
-            </li>
-          ))}
-        </ol>
       </div>
     </div>
   );

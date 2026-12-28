@@ -23,19 +23,23 @@ ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a *
   - **Tier 2 Dynamic OpenFDA Cross-Label Scanner:** Dynamically scans live FDA `contraindications` and `drug_interactions` text across 1,000+ FDA-approved drugs for normalized active ingredients.
 - **Deterministic Clinic / Family Note Parser (`POST /api/parse-note`):** Extracts `Adult` / `Pregnant` / `Child` profile, recognized medicines, and doses with zero hallucinations and zero paid API keys.
 - **Privacy-First On-Device Photo OCR:** Uses `tesseract.js` WebAssembly so prescription photos never leave the browser.
+- **Scannable QR Fridge Card Handoff:** Encodes the patient's regimen, profile (`Adult`/`Pregnant`/`Child`), and language directly inside the URL as a teal-branded QR code so any family phone can scan and hear the schedule with zero database or login.
+- **Live OpenFDA Active Drug Recall Check:** Queries `api.fda.gov/drug/enforcement.json` to flag ongoing Class I/II FDA drug recalls.
+- **1-Click `.ics` Phone Alarms:** Exports standard daily repeating calendar alarms that work 100% offline on iPhone, Android, and Google Calendar with zero SMS bills.
+- **Offline-First PWA:** Includes `manifest.webmanifest`, branded ClearRx icon, and Service Worker shell caching for low-connectivity clinics.
 - **4-Language Accessible Schedule & Print Card:** `English`, `Español`, `Français`, and `Twi` with matching audio read-aloud and `@media print` 1-page fridge sheet formatting.
 
 ---
 
 ## Automated Clinical Safety Benchmark
-ClearRx includes a reproducible **67-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
+ClearRx includes a reproducible **68-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
 - **50 curated adult clinical scenarios** (bleeding conflicts, hidden duplicate Acetaminophen/NSAIDs, serotonin syndrome, hyperkalemia, rhabdomyolysis, absorption-blocking timing conflicts, and 10 safe multi-drug regimens)
 - **11 pregnancy & pediatric safety tests** (NSAIDs in pregnancy, Warfarin, Lisinopril, Methotrexate, Statins, safe prenatal Iron + Tylenol, pediatric Aspirin/Reye's Syndrome, Excedrin, Tramadol, NyQuil, safe Amoxicillin + Tylenol)
-- **Escalate-only severity monotonicity**, **4-hour Levothyroxine/Calcium auto-spacing**, **Tier-2 Dynamic OpenFDA Cross-Label matching**, **2 messy note parser tests**, and **food/nutrient note verification**
+- **Escalate-only severity monotonicity**, **4-hour Levothyroxine/Calcium auto-spacing**, **Tier-2 Dynamic OpenFDA Cross-Label matching**, **2 messy note parser tests**, **food/nutrient note verification**, and **RFC-5545 `.ics` phone alarm export validation**
 
 ```bash
 npm test
-# tests/safety-benchmark.test.ts (67 tests): 100% critical recall, 0 false positives
+# tests/safety-benchmark.test.ts (68 tests): 100% critical recall, 0 false positives
 ```
 
 ---

@@ -8,6 +8,11 @@ export interface ScheduleCopy {
   listen: string;
   stop: string;
   print: string;
+  alarms: string;
+  scanQrTitle: string;
+  scanQrSub: string;
+  copyLink: string;
+  linkCopied: string;
   stopHeading: string;
   stopSub: string;
   take: string;
@@ -32,6 +37,11 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     listen: "Listen Aloud",
     stop: "Stop Audio",
     print: "Print Card",
+    alarms: "Phone Alarms",
+    scanQrTitle: "Scan to open & hear on any phone",
+    scanQrSub: "No login. No data saved on servers.",
+    copyLink: "Copy handoff link",
+    linkCopied: "Link copied",
     stopHeading: "STOP: Do Not Mix These",
     stopSub: "Show this red box to your pharmacist before taking both.",
     take: "Take",
@@ -59,6 +69,11 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     listen: "Escuchar en Voz Alta",
     stop: "Detener Audio",
     print: "Imprimir Tarjeta",
+    alarms: "Alarmas",
+    scanQrTitle: "Escanee para abrir y escuchar en otro teléfono",
+    scanQrSub: "Sin cuenta. Sin datos guardados.",
+    copyLink: "Copiar enlace",
+    linkCopied: "Enlace copiado",
     stopHeading: "ALTO: No Mezcle Estos",
     stopSub: "Muestre este cuadro rojo a su farmacéutico antes de tomar ambos.",
     take: "Tomar",
@@ -86,6 +101,11 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     listen: "Écouter à Voix Haute",
     stop: "Arrêter l'Audio",
     print: "Imprimer la Fiche",
+    alarms: "Alarmes",
+    scanQrTitle: "Scannez pour ouvrir et écouter sur un téléphone",
+    scanQrSub: "Sans compte. Aucune donnée stockée.",
+    copyLink: "Copier le lien",
+    linkCopied: "Lien copié",
     stopHeading: "STOP : Ne Pas Mélanger",
     stopSub: "Montrez cet encadré rouge à votre pharmacien avant de prendre les deux.",
     take: "Prendre",
@@ -113,6 +133,11 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     listen: "Tie No",
     stop: "Gyae",
     print: "Print Krataa",
+    alarms: "Bere Nkae",
+    scanQrTitle: "Scan na tie wɔ phone foforɔ so",
+    scanQrSub: "Account nhia. Yɛnsie wo nsɛm.",
+    copyLink: "Copy link no",
+    linkCopied: "Yɛafa link no",
     stopHeading: "GYAE: Mfa Eyinom Mmɔ Mu",
     stopSub: "Kyerɛ aduroyɛfoɔ (pharmacist) krataa kɔkɔɔ yi ansa na woanom.",
     take: "Fa",

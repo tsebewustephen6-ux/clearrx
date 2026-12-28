@@ -20,6 +20,14 @@ export interface MedicationInput {
   isOtc?: boolean;
 }
 
+export interface DrugRecallInfo {
+  classification: string;
+  reason: string;
+  date: string;
+  recallingFirm: string;
+  url: string;
+}
+
 export interface NormalizedDrug {
   id: string;
   rawName: string;
@@ -32,6 +40,7 @@ export interface NormalizedDrug {
   plainFrequency: string;
   isOtc: boolean;
   foodNutrientNote?: FoodNutrientNote;
+  activeRecall?: DrugRecallInfo;
   fdaWarnings: {
     boxedWarning?: string;
     interactionsSnippet?: string;

@@ -1,4 +1,4 @@
-import { FoodNutrientNote, MedicationInput, NormalizedDrug } from "./types";
+import { DrugRecallInfo, FoodNutrientNote, MedicationInput, NormalizedDrug } from "./types";
 
 interface KnownDrugEntry {
   canonicalName: string;
@@ -545,6 +545,43 @@ async function lookupOpenFdaLabel(
   }
 }
 
+/**
+ * Live OpenFDA Enforcement API recall lookup (100% free, no API key required).
+ * Flags active Class I / Class II ongoing drug recalls.
+ */
+async function lookupOpenFdaRecall(ingredient: string): Promise<DrugRecallInfo | undefined> {
+  const cleanTerm = ingredient.replace(/[^a-zA-Z0-9\s-]/g, "").trim();
+  if (cleanTerm.length < 4) return undefined;
+  const encodedTerm = encodeURIComponent(`"${cleanTerm}"`);
+  const url = `https://api.fda.gov/drug/enforcement.json?search=product_description:${encodedTerm}+AND+status:"Ongoing"&sort=recall_initiation_date:desc&limit=1`;
+  const res = await fetchWithTimeout(url, 3800);
+  if (!res) return undefined;
+
+  try {
+    const data = await res.json();
+    const rec = data?.results?.[0];
+    if (!rec) return undefined;
+    const cls = String(rec.classification || "");
+    if (!cls.includes("Class I") && !cls.includes("Class II")) return undefined;
+
+    const rawDate = String(rec.recall_initiation_date || "");
+    const dateFmt =
+      rawDate.length === 8
+        ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
+        : rawDate;
+
+    return {
+      classification: cls,
+      reason: String(rec.reason_for_recall || "Active FDA enforcement recall.").trim().slice(0, 220),
+      date: dateFmt,
+      recallingFirm: String(rec.recalling_firm || "Manufacturer").trim(),
+      url: `https://api.fda.gov/drug/enforcement.json?search=product_description:${encodedTerm}+AND+status:"Ongoing"&limit=1`,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function normalizeAndEnrichDrug(
   input: MedicationInput,
   options: { liveApi?: boolean } = { liveApi: true }
@@ -554,6 +591,7 @@ export async function normalizeAndEnrichDrug(
 
   let rxcui: string | null = null;
   let liveIngredients: string[] = [];
+  let activeRecall: DrugRecallInfo | undefined;
   let fdaData: NormalizedDrug["fdaWarnings"] = {
     boxedWarning: known?.fdaFallbackWarning,
     interactionsSnippet: known?.fdaFallbackInteraction,
@@ -561,12 +599,14 @@ export async function normalizeAndEnrichDrug(
   };
 
   if (options.liveApi !== false) {
-    const [rx, fda] = await Promise.all([
+    const [rx, fda, recall] = await Promise.all([
       lookupRxNorm(cleanLookupKey(input.rawName)),
       lookupOpenFdaLabel(baseQuery),
+      lookupOpenFdaRecall(baseQuery),
     ]);
     rxcui = rx.rxcui;
     liveIngredients = rx.ingredients;
+    activeRecall = recall;
     if (fda.fetchedLive) {
       fdaData = {
         boxedWarning: fda.boxedWarning ?? known?.fdaFallbackWarning,
@@ -602,6 +642,7 @@ export async function normalizeAndEnrichDrug(
     plainFrequency: decodeMedicalShorthand(frequency),
     isOtc: Boolean(input.isOtc),
     foodNutrientNote: known?.foodNutrientNote,
+    activeRecall,
     fdaWarnings: fdaData,
   };
 }

@@ -1,0 +1,17 @@
+{
+  "name": "ClearRx - Medication Safety & Daily Pill Guide",
+  "short_name": "ClearRx",
+  "description": "Free, private medication safety checker, pregnancy and child safety floor, and multilingual audio pill guide.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

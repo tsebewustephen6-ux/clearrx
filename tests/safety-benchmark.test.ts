@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildMedicationIcs } from "../src/lib/calendar-export";
 import { normalizeAndEnrichDrug } from "../src/lib/fda";
 import { parseMessyClinicalNote } from "../src/lib/note-parser";
 import {
@@ -269,6 +270,21 @@ describe("ClearRx 50-Case Clinical Safety Floor Benchmark", () => {
     expect(warfarin.foodNutrientNote?.badge).toContain("Vitamin K");
     expect(iron.foodNutrientNote?.badge).toContain("Vitamin C");
     expect(metformin.foodNutrientNote?.badge).toContain("B12");
+  });
+
+  it("ICS calendar alarm export produces valid RFC-5545 recurring reminders", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "i1", rawName: "Levothyroxine" }, { liveApi: false }),
+      normalizeAndEnrichDrug({ id: "i2", rawName: "Calcium" }, { liveApi: false }),
+    ]);
+    const { alerts } = runDeterministicSafetyFloor(drugs, "adult");
+    const schedule = build24HourSchedule(drugs, alerts);
+    const ics = buildMedicationIcs(schedule);
+    expect(ics).toContain("BEGIN:VCALENDAR");
+    expect(ics).toContain("RRULE:FREQ=DAILY");
+    expect(ics).toContain("BEGIN:VALARM");
+    expect(ics).toContain("Levothyroxine");
+    expect(ics).toContain("END:VCALENDAR");
   });
 
   for (const tc of BENCHMARK_CASES) {

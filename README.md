@@ -27,6 +27,7 @@ ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a *
 - **Live OpenFDA Active Drug Recall Check:** Queries `api.fda.gov/drug/enforcement.json` to flag ongoing Class I/II FDA drug recalls.
 - **1-Click `.ics` Phone Alarms:** Exports standard daily repeating calendar alarms that work 100% offline on iPhone, Android, and Google Calendar with zero SMS bills.
 - **Offline-First PWA:** Includes `manifest.webmanifest`, branded ClearRx icon, and Service Worker shell caching for low-connectivity clinics.
+- **Vapi Phone Hotline & Worldwide WebRTC Voice Agent (`POST /api/vapi/check-meds`):** Powered by Deepgram Nova 3 (Multilingual + drug-name keyterm boosting) and Google Gemini Flash, calling ClearRx's deterministic OpenFDA + NIH RxNorm safety engine as a tool so the LLM never guesses drug safety. Includes a free browser **Talk to ClearRx** button (WebRTC, zero carrier cost worldwide) and an inbound US demo hotline (`+1 (346) 287-7175`) for callers without a smartphone. *(Core web app stays 100% free forever even without Vapi credits.)*
 - **4-Language Accessible Schedule & Print Card:** `English`, `Español`, `Français`, and `हिन्दी` with matching audio read-aloud and `@media print` 1-page fridge sheet formatting.
 
 ---

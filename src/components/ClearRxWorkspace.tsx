@@ -37,6 +37,7 @@ import {
 } from "@/components/MedicationPictograms";
 import { OtcSafetyGraph } from "@/components/OtcSafetyGraph";
 import { PatientPictogramView } from "@/components/PatientPictogramView";
+import { CLEARRX_HOTLINE_DISPLAY, CLEARRX_HOTLINE_TEL, VoiceHotlineButton } from "@/components/VoiceHotlineButton";
 import {
   CLINICAL_CITATIONS,
   FEASIBILITY_OBSTACLES,
@@ -467,6 +468,7 @@ export function ClearRxWorkspace() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <VoiceHotlineButton variant="header" />
               <button
                 type="button"
                 onClick={() => setMode(mode === "patient" ? "caregiver" : "patient")}
@@ -1182,9 +1184,18 @@ export function ClearRxWorkspace() {
           )}
         </section>
 
-        {/* Clear Medical Disclaimer */}
-        <footer className="text-center text-[12px] text-[#78716C] pb-6">
-          <strong>Medical Disclaimer:</strong> ClearRx is an educational medication-literacy and safety-prep tool designed to help patients and caregivers prepare better questions for licensed healthcare professionals. It does not provide medical advice or replace a doctor or pharmacist.
+        {/* Subtle Phone Hotline & Medical Disclaimer Footer */}
+        <footer className="text-center text-[12px] text-[#78716C] pb-6 space-y-1.5">
+          <div>
+            No smartphone or internet? Call our US demo hotline:{" "}
+            <a href={CLEARRX_HOTLINE_TEL} className="font-semibold text-[#0F766E] hover:underline">
+              {CLEARRX_HOTLINE_DISPLAY}
+            </a>{" "}
+            (powered by Vapi, Deepgram Nova 3 & Gemini Flash, grounded in live OpenFDA data).
+          </div>
+          <div>
+            <strong>Medical Disclaimer:</strong> ClearRx is an educational medication-literacy and safety-prep tool designed to help patients and caregivers prepare better questions for licensed healthcare professionals. It does not provide medical advice or replace a doctor or pharmacist.
+          </div>
         </footer>
       </main>
     </div>

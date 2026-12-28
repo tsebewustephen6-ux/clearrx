@@ -135,38 +135,37 @@ export function OtcSafetyGraph({
         </div>
       </div>
 
-      {/* High-Craft Clinical Dot-Grid Bipartite Graph */}
-      <div className="relative rounded-2xl bg-[#FAFBFD] border border-[#E2E8F0] overflow-hidden">
+      {/* Warm Dot-Grid Bipartite Medication Conflict Map */}
+      <div className="relative rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-auto max-h-[450px] select-none"
           role="img"
-          aria-label="Interactive medication conflict graph"
+          aria-label="Interactive medication conflict map"
         >
           <defs>
             <pattern id="clinical-dots" width="18" height="18" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1" fill="#CBD5E1" opacity="0.55" />
+              <circle cx="2" cy="2" r="1" fill="#D6D3CD" opacity="0.65" />
             </pattern>
             <filter id="node-shadow" x="-12%" y="-15%" width="124%" height="140%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3.5" floodColor="#0F172A" floodOpacity="0.07" />
+              <feDropShadow dx="0" dy="2" stdDeviation="3.5" floodColor="#1C1917" floodOpacity="0.06" />
             </filter>
             <filter id="badge-shadow" x="-15%" y="-25%" width="130%" height="160%">
-              <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#0F172A" floodOpacity="0.09" />
+              <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#1C1917" floodOpacity="0.09" />
             </filter>
           </defs>
 
-          {/* Subtle architectural dot-grid canvas */}
           <rect x={0} y={0} width={width} height={height} fill="url(#clinical-dots)" />
 
           {/* Clean Lane Containers */}
-          <rect x={22} y={16} width={212} height={height - 32} rx={16} fill="#FFFFFF" fillOpacity="0.88" stroke="#E2E8F0" strokeWidth="1" />
-          <rect x={466} y={16} width={212} height={height - 32} rx={16} fill="#FFFFFF" fillOpacity="0.88" stroke="#E2E8F0" strokeWidth="1" />
+          <rect x={22} y={16} width={212} height={height - 32} rx={16} fill="#FFFFFF" fillOpacity="0.92" stroke="#E7E5E0" strokeWidth="1" />
+          <rect x={466} y={16} width={212} height={height - 32} rx={16} fill="#FFFFFF" fillOpacity="0.92" stroke="#E7E5E0" strokeWidth="1" />
 
-          <text x={128} y={39} textAnchor="middle" fill="#475569" fontSize="10" fontWeight="700" letterSpacing="0.08em">
-            ACTIVE PRESCRIPTIONS
+          <text x={128} y={39} textAnchor="middle" fill="#57534E" fontSize="10" fontWeight="700" letterSpacing="0.07em">
+            YOUR PRESCRIPTIONS
           </text>
-          <text x={572} y={39} textAnchor="middle" fill="#475569" fontSize="10" fontWeight="700" letterSpacing="0.08em">
-            OTC / PHARMACY CHECK
+          <text x={572} y={39} textAnchor="middle" fill="#57534E" fontSize="10" fontWeight="700" letterSpacing="0.07em">
+            PHARMACY / OTC
           </text>
 
           {/* Subtle safe baseline connectors when 0 alerts exist */}
@@ -232,12 +231,12 @@ export function OtcSafetyGraph({
 
             const badgeLabel =
               groupAlerts.length > 1
-                ? "2x DUPLICATE + CONFLICT"
+                ? "2x SAME + DANGER"
                 : primary.type === "DUPLICATE_INGREDIENT"
-                ? "2x DUPLICATE"
+                ? "DOUBLE DOSE"
                 : primary.type === "TIMING_CONFLICT"
                 ? "SPACE 4 HRS"
-                : "CONFLICT";
+                : "DO NOT MIX";
 
             const badgeWidth = Math.max(96, badgeLabel.length * 6.7 + 22);
 
@@ -344,7 +343,7 @@ export function OtcSafetyGraph({
 
                 {/* Tactile Mini Pill / Capsule / Liquid Bottle Vector Icon */}
                 <g transform="translate(-76, -11)">
-                  <rect x={0} y={0} width={22} height={22} rx={7} fill={isCrit ? "#FEE2E2" : isCaut ? "#FEF3C7" : drug.isOtc ? "#ECFDF5" : "#EFF6FF"} />
+                  <rect x={0} y={0} width={22} height={22} rx={7} fill={isCrit ? "#FEE2E2" : isCaut ? "#FEF3C7" : "#F0FDFA"} />
                   {isLiquid ? (
                     <g transform="translate(6, 4)">
                       <rect x={2} y={0} width={6} height={3} rx={1} fill={accentColor} />
@@ -369,27 +368,27 @@ export function OtcSafetyGraph({
                   x={-42}
                   y={-6}
                   textAnchor="start"
-                  fill="#0F172A"
+                  fill="#1C1917"
                   fontSize="11.5"
                   fontWeight="700"
                 >
                   {shortLabel}
                 </text>
 
-                {/* Rx / OTC Micro-Pill + Monospace Dose */}
+                {/* Rx / OTC Micro-Pill + Dose */}
                 <rect
                   x={-42}
                   y={5}
                   width={drug.isOtc ? 30 : 22}
                   height={15}
                   rx={4.5}
-                  fill={drug.isOtc ? "#ECFDF5" : "#EFF6FF"}
+                  fill={drug.isOtc ? "#F0FDFA" : "#F5F4F0"}
                 />
                 <text
                   x={drug.isOtc ? -27 : -31}
                   y={15.5}
                   textAnchor="middle"
-                  fill={drug.isOtc ? "#065F46" : "#1E40AF"}
+                  fill={drug.isOtc ? "#0F766E" : "#44403C"}
                   fontSize="8"
                   fontWeight="700"
                 >
@@ -411,27 +410,27 @@ export function OtcSafetyGraph({
         </svg>
 
         {/* Quick Status Footer inside Graph Well */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-white border-t border-[#E2E8F0] text-[12px]">
-          <div className="flex items-center gap-2 text-[#475569]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-white border-t border-[#E7E5E0] text-[12px]">
+          <div className="flex items-center gap-2 text-[#57534E]">
             {alerts.some((a) => a.severity === "CRITICAL") ? (
               <>
                 <ShieldAlert className="h-4 w-4 shrink-0 text-[#DC2626]" />
                 <span className="font-semibold text-[#991B1B]">
-                  Click any red conflict pill above to inspect official FDA evidence.
+                  Tap any red badge to see what to do next.
                 </span>
               </>
             ) : alerts.length > 0 ? (
               <>
                 <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" />
                 <span className="font-medium text-[#92400E]">
-                  Caution or timing-spacing adjustment detected.
+                  Caution or spacing note found.
                 </span>
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
-                <span className="font-medium text-[#065F46]">
-                  No high-severity interactions detected. Try simulating Ibuprofen or NyQuil!
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                <span className="font-medium text-[#115E59]">
+                  No major conflicts found. Tap a pharmacy medicine above to test it.
                 </span>
               </>
             )}
@@ -443,7 +442,7 @@ export function OtcSafetyGraph({
                 type="button"
                 onClick={() => onRemoveDrug(d.id)}
                 title={`Remove ${d.normalizedName}`}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-medium text-[#475569] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-full bg-[#F5F4F0] px-2.5 py-0.5 text-[11px] font-medium text-[#57534E] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {d.rawName}
                 <X className="h-3 w-3" />

@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   Camera,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   ExternalLink,
   HeartHandshake,
@@ -23,6 +25,12 @@ import {
   Volume2,
 } from "lucide-react";
 import { ClearRxLogo } from "@/components/ClearRxLogo";
+import {
+  MedicineFormIcon,
+  detectMedicineForm,
+  getPurposeMeta,
+  getRiskMeta,
+} from "@/components/MedicationPictograms";
 import { OtcSafetyGraph } from "@/components/OtcSafetyGraph";
 import { PatientPictogramView } from "@/components/PatientPictogramView";
 import {
@@ -350,15 +358,22 @@ export function ClearRxWorkspace() {
       <main className="max-w-[1260px] mx-auto px-4 sm:px-6 py-5 space-y-5">
         {/* Clean Editorial Header + Quick Actions */}
         <section className="no-print space-y-3.5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
-              <h1 className="font-display text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
-                Check medicine conflicts & build a simple daily schedule.
-              </h1>
-              <p className="text-[13.5px] text-[#57534E] mt-1 inline-flex items-center gap-1.5">
-                <HeartHandshake className="h-4 w-4 text-[#0F766E] shrink-0" />
-                Free, private, and built for patients, caregivers, and families. No account needed.
-              </p>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <img
+                src="/images/hero-clearrx.jpg"
+                alt="Caregiver and older adult organizing daily medicines with sun, meal, and moon icons"
+                className="hidden sm:block h-[92px] w-auto object-contain shrink-0 mix-blend-multiply -my-1"
+              />
+              <div className="min-w-0">
+                <h1 className="font-display text-[25px] sm:text-[29px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
+                  Check medicine conflicts & build a simple daily schedule.
+                </h1>
+                <p className="text-[13.5px] text-[#57534E] mt-1 inline-flex items-center gap-1.5">
+                  <HeartHandshake className="h-4 w-4 text-[#0F766E] shrink-0" />
+                  Free, private, no account needed.
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -583,7 +598,7 @@ export function ClearRxWorkspace() {
                 </div>
               </form>
               {ocrStatus && (
-                <p className="mt-2.5 text-[12.5px] font-medium text-[#1E40AF] bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg px-3 py-2">
+                <p className="mt-2.5 text-[12.5px] font-medium text-[#115E59] bg-[#F0FDFA] border border-[#99F6E4] rounded-lg px-3 py-2">
                   {ocrStatus}
                 </p>
               )}
@@ -617,21 +632,29 @@ export function ClearRxWorkspace() {
                     </div>
 
                     {result.alerts.length === 0 ? (
-                      <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4">
-                        <div className="flex items-center gap-2 font-display text-[15px] font-bold text-[#065F46]">
+                      <div className="rounded-2xl bg-[#F0FDFA] border border-[#99F6E4] p-4 flex items-center gap-3">
+                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#99F6E4] text-[#0F766E]">
                           <CheckCircle2 className="h-5 w-5" />
-                          No High-Severity Conflicts Found
+                        </span>
+                        <div>
+                          <div className="font-display text-[15px] font-semibold text-[#115E59]">
+                            No major conflicts found
+                          </div>
+                          <p className="text-[12.5px] text-[#0F766E] mt-0.5">
+                            Tap Ibuprofen or NyQuil on the map to test a pharmacy mix-up.
+                          </p>
                         </div>
-                        <p className="text-[13.5px] text-[#065F46] mt-1 leading-relaxed">
-                          ClearRx verified all active ingredients against our deterministic FDA-grounded ruleset. Try clicking{" "}
-                          <strong>+ Ibuprofen</strong> or <strong>+ NyQuil</strong> on the graph to see live conflict detection.
-                        </p>
                       </div>
                     ) : (
                       <div className="space-y-3">
                         {result.alerts.map((alert) => {
                           const isSelected = selectedAlert?.id === alert.id;
                           const isCrit = alert.severity === "CRITICAL";
+                          const drugA = result.drugs.find((d) => d.id === alert.drugIds[0]);
+                          const drugB = result.drugs.find((d) => d.id === alert.drugIds[1]);
+                          const risk = getRiskMeta(alert.title, alert.type);
+                          const RiskIcon = risk.Icon;
+
                           return (
                             <div
                               key={alert.id}
@@ -639,64 +662,79 @@ export function ClearRxWorkspace() {
                               className={`rounded-2xl bg-white border transition-all cursor-pointer overflow-hidden ${
                                 isSelected
                                   ? isCrit
-                                    ? "border-[#FCA5A5] shadow-sm ring-2 ring-[#DC2626]/15"
-                                    : "border-[#FCD34D] shadow-sm ring-2 ring-[#D97706]/15"
-                                  : "border-[#E2E8F0] hover:border-[#CBD5E1]"
+                                    ? "border-[#FCA5A5] shadow-sm ring-2 ring-[#DC2626]/12"
+                                    : "border-[#FCD34D] shadow-sm ring-2 ring-[#D97706]/12"
+                                  : "border-[#E7E5E0] hover:border-[#D6D3CD]"
                               }`}
                             >
-                              <div className="p-4 space-y-2.5">
-                                <div className="flex items-start gap-3">
-                                  <div
-                                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                              <div className="p-4 space-y-3">
+                                {/* Visual Conflict Equation Strip (Understand in 0.5s!) */}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-2 p-0.5">
+                                    <MedicineFormIcon
+                                      form={detectMedicineForm(drugA?.normalizedName ?? alert.drugNames[0], drugA?.dose ?? "", Boolean(drugA?.isOtc))}
+                                      tone={isCrit ? "red" : "amber"}
+                                      size="sm"
+                                    />
+                                    <span className="text-[12px] font-semibold text-[#1C1917] max-w-[96px] truncate">
+                                      {drugA?.rawName ?? alert.drugNames[0]}
+                                    </span>
+                                  </span>
+
+                                  <Plus className="h-3.5 w-3.5 text-[#78716C] shrink-0" />
+
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-2 p-0.5">
+                                    <MedicineFormIcon
+                                      form={detectMedicineForm(drugB?.normalizedName ?? alert.drugNames[1], drugB?.dose ?? "", Boolean(drugB?.isOtc))}
+                                      tone={isCrit ? "red" : "amber"}
+                                      size="sm"
+                                    />
+                                    <span className="text-[12px] font-semibold text-[#1C1917] max-w-[96px] truncate">
+                                      {drugB?.rawName ?? alert.drugNames[1]}
+                                    </span>
+                                  </span>
+
+                                  <ArrowRight className="h-3.5 w-3.5 text-[#A8A29E] shrink-0" />
+
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
                                       isCrit
-                                        ? "bg-[#FEF2F2] text-[#DC2626]"
-                                        : "bg-[#FFFBEB] text-[#D97706]"
+                                        ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
+                                        : "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
                                     }`}
                                   >
-                                    {isCrit ? (
-                                      <ShieldAlert className="h-4 w-4" />
-                                    ) : (
-                                      <AlertTriangle className="h-4 w-4" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                                      <span
-                                        className={`inline-flex items-center gap-1 uppercase tracking-[0.04em] ${
-                                          isCrit ? "text-[#DC2626]" : "text-[#B45309]"
-                                        }`}
-                                      >
-                                        <span
-                                          className={`h-1.5 w-1.5 rounded-full ${
-                                            isCrit ? "bg-[#DC2626]" : "bg-[#D97706]"
-                                          }`}
-                                        />
-                                        {alert.severity}
-                                      </span>
-                                      <span className="text-[#CBD5E1]">·</span>
-                                      <span className="font-mono-tabular text-[#64748B]">
-                                        {alert.sharedOrConflictingIngredients.join(" + ")}
-                                      </span>
-                                    </div>
-                                    <h3 className="font-display text-[15px] font-bold text-[#0F172A] mt-0.5 leading-snug">
-                                      {alert.title}
-                                    </h3>
-                                  </div>
+                                    <RiskIcon className="h-3.5 w-3.5" />
+                                    {risk.shortTag}
+                                  </span>
                                 </div>
 
-                                <p className="text-[13px] text-[#475569] leading-relaxed">
-                                  {alert.plainExplanation}
-                                </p>
+                                <div>
+                                  <h3 className="font-display text-[15.5px] font-semibold text-[#1C1917] leading-snug">
+                                    {alert.title}
+                                  </h3>
+                                  <p className="text-[13px] text-[#57534E] mt-1 leading-relaxed">
+                                    {alert.plainExplanation}
+                                  </p>
+                                </div>
                               </div>
 
-                              <div className="bg-[#F8FAFC] border-t border-[#E2E8F0] px-4 py-3 space-y-2">
-                                <p className="text-[12.5px] text-[#0F172A] leading-snug">
+                              <div className="bg-[#FAF9F6] border-t border-[#E7E5E0] px-4 py-2.5 space-y-1.5">
+                                <p className="text-[12.5px] text-[#1C1917] leading-snug">
                                   <span className="font-semibold">Next step: </span>
-                                  <span className="text-[#334155]">{alert.actionStep}</span>
+                                  <span className="text-[#44403C]">{alert.actionStep}</span>
                                 </p>
-                                <p className="font-mono-tabular text-[11px] text-[#64748B] leading-relaxed">
-                                  {alert.fdaCitation}
-                                </p>
+                                <details
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="group"
+                                >
+                                  <summary className="text-[11.5px] font-semibold text-[#0F766E] cursor-pointer list-none inline-flex items-center gap-1 hover:underline">
+                                    Official FDA note
+                                    <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
+                                  </summary>
+                                  <p className="mt-1.5 text-[11.5px] text-[#57534E] leading-relaxed">
+                                    {alert.fdaCitation}
+                                  </p>
+                                </details>
                               </div>
                             </div>
                           );
@@ -751,63 +789,84 @@ export function ClearRxWorkspace() {
                 </div>
 
                 <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  {result.drugs.map((drug) => (
-                    <div
-                      key={drug.id}
-                      className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-4 flex flex-col justify-between gap-3"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-[15px] font-bold text-[#1C1917]">
-                              {drug.normalizedName}
+                  {result.drugs.map((drug) => {
+                    const form = detectMedicineForm(drug.normalizedName, drug.dose, drug.isOtc);
+                    const purpose = getPurposeMeta(drug.drugClass, drug.activeIngredients);
+                    const PurposeIcon = purpose.Icon;
+                    const hasCritical = result.alerts.some(
+                      (a) => a.severity === "CRITICAL" && a.drugIds.includes(drug.id)
+                    );
+
+                    return (
+                      <div
+                        key={drug.id}
+                        className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start gap-3">
+                            <MedicineFormIcon
+                              form={form}
+                              tone={hasCritical ? "red" : "teal"}
+                              size="md"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="text-[15px] font-bold text-[#1C1917] leading-snug truncate">
+                                  {drug.normalizedName}
+                                </div>
+                                <span className="shrink-0 rounded-lg bg-white border border-[#E7E5E0] px-2 py-0.5 text-[11.5px] font-semibold text-[#1C1917]">
+                                  {drug.dose}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${purpose.bg} ${purpose.color}`}>
+                                  <PurposeIcon className="h-3 w-3" />
+                                  {purpose.label}
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-white border border-[#E7E5E0] px-2 py-0.5 text-[11px] font-medium text-[#57534E]">
+                                  <Clock className="h-3 w-3 text-[#78716C]" />
+                                  {drug.plainFrequency}
+                                </span>
+                              </div>
                             </div>
-                            <div className="text-[12px] text-[#78716C]">{drug.drugClass}</div>
                           </div>
-                          <span className="rounded-lg bg-white border border-[#E7E5E0] px-2.5 py-0.5 text-[12px] font-semibold text-[#1C1917]">
-                            {drug.dose}
-                          </span>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            {drug.activeIngredients.map((ing) => (
+                              <span
+                                key={ing}
+                                className="rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59] capitalize"
+                              >
+                                {ing}
+                              </span>
+                            ))}
+                          </div>
                         </div>
 
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {drug.activeIngredients.map((ing) => (
-                            <span
-                              key={ing}
-                              className="rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59] capitalize"
-                            >
-                              {ing}
-                            </span>
-                          ))}
-                        </div>
-
-                        <p className="mt-2.5 text-[13px] text-[#44403C]">
-                          <span className="font-semibold text-[#1C1917]">Typical timing: </span>
-                          {drug.plainFrequency}
-                        </p>
-                      </div>
-
-                      {(drug.fdaWarnings.boxedWarning || drug.fdaWarnings.interactionsSnippet) && (
-                        <div className="rounded-xl bg-white border border-[#E7E5E0] p-3 text-[12px] text-[#57534E] leading-relaxed">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-semibold text-[11px] text-[#1C1917]">
-                              Official FDA Guidance
-                            </span>
+                        {(drug.fdaWarnings.boxedWarning || drug.fdaWarnings.interactionsSnippet) && (
+                          <details className="rounded-xl bg-white border border-[#E7E5E0] px-3 py-2 text-[12px] text-[#57534E] group">
+                            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-semibold text-[11.5px] text-[#1C1917]">
+                              <span>Official FDA warning</span>
+                              <ChevronDown className="h-3.5 w-3.5 text-[#78716C] transition-transform group-open:rotate-180" />
+                            </summary>
+                            <p className="mt-2 leading-relaxed">
+                              {drug.fdaWarnings.boxedWarning ?? drug.fdaWarnings.interactionsSnippet}
+                            </p>
                             {drug.fdaWarnings.sourceUrl && (
                               <a
                                 href={drug.fdaWarnings.sourceUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-0.5 text-[#0F766E] font-medium hover:underline"
+                                className="inline-flex items-center gap-1 mt-1.5 text-[#0F766E] font-semibold hover:underline"
                               >
                                 View FDA Label <ExternalLink className="h-3 w-3" />
                               </a>
                             )}
-                          </div>
-                          {drug.fdaWarnings.boxedWarning ?? drug.fdaWarnings.interactionsSnippet}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                          </details>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -833,31 +892,31 @@ export function ClearRxWorkspace() {
               </div>
             </div>
             {expandedEvidence ? (
-              <ChevronUp className="h-5 w-5 text-[#64748B]" />
+              <ChevronUp className="h-5 w-5 text-[#78716C]" />
             ) : (
-              <ChevronDown className="h-5 w-5 text-[#64748B]" />
+              <ChevronDown className="h-5 w-5 text-[#78716C]" />
             )}
           </button>
 
           {expandedEvidence && (
-            <div className="px-5 pb-5 pt-2 border-t border-[#E2E8F0] space-y-4">
+            <div className="px-5 pb-5 pt-3 border-t border-[#E7E5E0] space-y-4">
               <div className="grid gap-3 md:grid-cols-3">
                 {CLINICAL_CITATIONS.map((c) => (
-                  <div key={c.org} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#2563EB]">
+                  <div key={c.org} className="rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] p-4">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#0F766E]">
                       {c.org}
                     </div>
-                    <div className="font-display text-[14px] font-bold text-[#0F172A] mt-1">
+                    <div className="font-display text-[14.5px] font-semibold text-[#1C1917] mt-1">
                       {c.title}
                     </div>
-                    <p className="text-[12.5px] text-[#475569] mt-1.5 leading-relaxed">
+                    <p className="text-[12.5px] text-[#57534E] mt-1.5 leading-relaxed">
                       {c.stat}
                     </p>
                     <a
                       href={c.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 mt-2 text-[12px] font-semibold text-[#2563EB] hover:underline"
+                      className="inline-flex items-center gap-1 mt-2 text-[12px] font-semibold text-[#0F766E] hover:underline"
                     >
                       Verify Source <ExternalLink className="h-3 w-3" />
                     </a>
@@ -865,19 +924,19 @@ export function ClearRxWorkspace() {
                 ))}
               </div>
 
-              {/* Real-World Obstacles & Clinic Rollout Plan (25% Evidence & Feasibility Rubric) */}
-              <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+              {/* Real-World Obstacles & Clinic Rollout Plan */}
+              <div className="rounded-xl border border-[#E7E5E0] bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div>
-                    <h3 className="font-display text-[15px] font-bold text-[#0F172A]">
+                    <h3 className="font-display text-[16px] font-semibold text-[#1C1917]">
                       Real-World Obstacles & $0 Clinic Rollout Plan
                     </h3>
-                    <p className="text-[12px] text-[#64748B]">
-                      Engineered around real public-health barriers (incorporating Brown Univ. SPH mentor guidance).
+                    <p className="text-[12px] text-[#78716C]">
+                      Built around real public-health barriers and Brown Univ. SPH mentor feedback.
                     </p>
                   </div>
-                  <span className="font-mono-tabular whitespace-nowrap rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
-                    50/50 Vitest Recall · $0 Deployment
+                  <span className="whitespace-nowrap rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59]">
+                    50/50 Safety Cases Verified
                   </span>
                 </div>
 
@@ -885,17 +944,17 @@ export function ClearRxWorkspace() {
                   {FEASIBILITY_OBSTACLES.map((item) => (
                     <div
                       key={item.obstacle}
-                      className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5"
+                      className="rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] p-3.5 space-y-1.5"
                     >
-                      <div className="font-display text-[13.5px] font-bold text-[#0F172A]">
+                      <div className="font-display text-[14px] font-semibold text-[#1C1917]">
                         {item.obstacle}
                       </div>
                       <p className="text-[12px] text-[#991B1B]">
                         <span className="font-semibold">Obstacle: </span>
                         {item.risk}
                       </p>
-                      <p className="text-[12.5px] text-[#334155] leading-relaxed">
-                        <span className="font-semibold text-[#065F46]">ClearRx Solution: </span>
+                      <p className="text-[12.5px] text-[#44403C] leading-relaxed">
+                        <span className="font-semibold text-[#0F766E]">Solution: </span>
                         {item.solution}
                       </p>
                     </div>
@@ -907,7 +966,7 @@ export function ClearRxWorkspace() {
         </section>
 
         {/* Clear Medical Disclaimer */}
-        <footer className="text-center text-[12px] text-[#64748B] pb-6">
+        <footer className="text-center text-[12px] text-[#78716C] pb-6">
           <strong>Medical Disclaimer:</strong> ClearRx is an educational medication-literacy and safety-prep tool designed to help patients and caregivers prepare better questions for licensed healthcare professionals. It does not provide medical advice or replace a doctor or pharmacist.
         </footer>
       </main>

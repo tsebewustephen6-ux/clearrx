@@ -331,18 +331,18 @@ export function ClearRxWorkspace() {
         </div>
       </header>
 
-      <main className="max-w-[1240px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        {/* Zero-Login Hero + 1-Click Realistic Scenarios */}
-        <section className="no-print space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 text-[12px] font-semibold text-[#1E40AF] mb-2.5">
-                <HeartHandshake className="h-3.5 w-3.5" />
-                Zero Login · Built for Caregivers, Community Health Workers & Elderly Patients
-              </div>
-              <h1 className="font-display text-[26px] sm:text-[32px] font-bold tracking-[-0.02em] text-[#0F172A] leading-tight">
+      <main className="max-w-[1260px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
+        {/* Tight Above-the-Fold Command Header + 1-Click Clinical Scenarios */}
+        <section className="no-print space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h1 className="font-display text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-[#0F172A] leading-tight">
                 Decode multi-drug prescriptions & catch dangerous OTC conflicts in 5 seconds.
               </h1>
+              <p className="text-[13px] text-[#475569] mt-0.5 inline-flex items-center gap-1.5">
+                <HeartHandshake className="h-3.5 w-3.5 text-[#2563EB] shrink-0" />
+                Zero login · Built for caregivers, community health workers & elderly patients
+              </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">

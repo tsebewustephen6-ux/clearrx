@@ -262,6 +262,7 @@ export function OtcSafetyGraph({
                   opacity={isSelected ? 0.16 : 0.09}
                 />
                 <path
+                  id={`edge-path-${edgeIdx}`}
                   d={pathD}
                   fill="none"
                   stroke={strokeHex}
@@ -269,6 +270,12 @@ export function OtcSafetyGraph({
                   strokeDasharray={isCritical ? undefined : "6 4"}
                   className={isCritical ? "animate-conflict-edge" : ""}
                 />
+                {/* Animated traveling conflict signal pulse along critical Bezier edge */}
+                {isCritical && (
+                  <circle r={3.5} fill="#FFFFFF" stroke="#DC2626" strokeWidth="1.8">
+                    <animateMotion dur="2.1s" repeatCount="indefinite" path={pathD} />
+                  </circle>
+                )}
                 {/* Crisp endpoint port dots */}
                 <circle cx={startPt.x} cy={startPt.y} r={4} fill={strokeHex} stroke="#FFFFFF" strokeWidth="1.5" />
                 <circle cx={endPt.x} cy={endPt.y} r={4} fill={strokeHex} stroke="#FFFFFF" strokeWidth="1.5" />
@@ -326,9 +333,10 @@ export function OtcSafetyGraph({
               ? "#FFFDF5"
               : "#FFFFFF";
 
+            const isLiquid = drug.dose.toLowerCase().includes("ml");
             const shortLabel =
-              drug.normalizedName.length > 18
-                ? drug.normalizedName.slice(0, 17) + "…"
+              drug.normalizedName.length > 15
+                ? drug.normalizedName.slice(0, 14) + "…"
                 : drug.normalizedName;
 
             return (
@@ -346,13 +354,35 @@ export function OtcSafetyGraph({
                 {/* Left clinical accent bar */}
                 <rect x={-88} y={-20} width={4.5} height={40} rx={2.25} fill={accentColor} />
 
+                {/* Tactile Mini Pill / Capsule / Liquid Bottle Vector Icon */}
+                <g transform="translate(-71, -11)">
+                  <rect x={0} y={0} width={22} height={22} rx={7} fill={isCrit ? "#FEE2E2" : isCaut ? "#FEF3C7" : drug.isOtc ? "#ECFDF5" : "#EFF6FF"} />
+                  {isLiquid ? (
+                    <g transform="translate(6, 4)">
+                      <rect x={2} y={0} width={6} height={3} rx={1} fill={accentColor} />
+                      <rect x={0.5} y={3} width={9} height={11} rx={2.5} fill={accentColor} opacity="0.88" />
+                      <rect x={2.5} y={6.5} width={5} height={4} rx={1} fill="#FFFFFF" />
+                    </g>
+                  ) : drug.isOtc ? (
+                    <g transform="translate(11, 11)">
+                      <circle cx={0} cy={0} r={5.5} fill={accentColor} opacity="0.9" />
+                      <line x1={-3.5} y1={0} x2={3.5} y2={0} stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
+                    </g>
+                  ) : (
+                    <g transform="translate(11, 11) rotate(-35)">
+                      <rect x={-6.5} y={-3.2} width={6.5} height={6.4} rx={3.2} fill={accentColor} />
+                      <rect x={0} y={-3.2} width={6.5} height={6.4} rx={3.2} fill="#FFFFFF" stroke={accentColor} strokeWidth="1.2" />
+                    </g>
+                  )}
+                </g>
+
                 {/* Drug Title */}
                 <text
-                  x={-74}
+                  x={-42}
                   y={-6}
                   textAnchor="start"
                   fill="#0F172A"
-                  fontSize="12"
+                  fontSize="11.5"
                   fontWeight="700"
                 >
                   {shortLabel}
@@ -360,26 +390,26 @@ export function OtcSafetyGraph({
 
                 {/* Rx / OTC Micro-Pill + Monospace Dose */}
                 <rect
-                  x={-74}
+                  x={-42}
                   y={5}
-                  width={drug.isOtc ? 32 : 24}
-                  height={16}
-                  rx={5}
+                  width={drug.isOtc ? 30 : 22}
+                  height={15}
+                  rx={4.5}
                   fill={drug.isOtc ? "#ECFDF5" : "#EFF6FF"}
                 />
                 <text
-                  x={drug.isOtc ? -58 : -62}
-                  y={16}
+                  x={drug.isOtc ? -27 : -31}
+                  y={15.5}
                   textAnchor="middle"
                   fill={drug.isOtc ? "#065F46" : "#1E40AF"}
-                  fontSize="8.5"
+                  fontSize="8"
                   fontWeight="700"
                 >
                   {drug.isOtc ? "OTC" : "Rx"}
                 </text>
                 <text
-                  x={drug.isOtc ? -36 : -44}
-                  y={16.5}
+                  x={drug.isOtc ? -7 : -15}
+                  y={16}
                   textAnchor="start"
                   fill="#475569"
                   fontSize="9.5"

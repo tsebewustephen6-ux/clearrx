@@ -11,7 +11,7 @@ Preventable adverse drug events send roughly **1.3 million people to emergency d
 
 ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a **2-Step Caregiver to Patient Handoff** built around public-health feasibility:
 1. **Safety Checker (Caregiver / Health Worker Mode):** Select who you are checking for (**Adult**, **Pregnant**, or **Child**), search via live NIH RxTerms autocomplete, speak a drug name, paste a messy clinic/family note, or scan a prescription label photo 100% on-device. Test everyday pharmacy medicines live on an interactive **Medication Conflict Map**.
-2. **Simple Schedule & Voice (Patient Mode):** Flips complex prescriptions into a warm-paper high-contrast daily schedule with distinct medicine-form pictograms (capsule, scored tablet, round pill, combo, liquid bottle), Morning/Midday/Evening/Bedtime icons, **4-language switching (`English`, `Español`, `Français`, `Twi`)**, spoken browser audio read-aloud, and a **1-click printable Fridge/Pharmacist Card**.
+2. **Simple Schedule & Voice (Patient Mode):** Flips complex prescriptions into a warm-paper high-contrast daily schedule with distinct medicine-form pictograms (capsule, scored tablet, round pill, combo, liquid bottle), Morning/Midday/Evening/Bedtime icons, **4-language switching (`English`, `Español`, `Français`, `हिन्दी`)**, spoken browser audio read-aloud, and a **1-click printable Fridge/Pharmacist Card**.
 
 ---
 
@@ -27,7 +27,7 @@ ClearRx closes that gap with **zero login wall**, **\$0 marginal cost**, and a *
 - **Live OpenFDA Active Drug Recall Check:** Queries `api.fda.gov/drug/enforcement.json` to flag ongoing Class I/II FDA drug recalls.
 - **1-Click `.ics` Phone Alarms:** Exports standard daily repeating calendar alarms that work 100% offline on iPhone, Android, and Google Calendar with zero SMS bills.
 - **Offline-First PWA:** Includes `manifest.webmanifest`, branded ClearRx icon, and Service Worker shell caching for low-connectivity clinics.
-- **4-Language Accessible Schedule & Print Card:** `English`, `Español`, `Français`, and `Twi` with matching audio read-aloud and `@media print` 1-page fridge sheet formatting.
+- **4-Language Accessible Schedule & Print Card:** `English`, `Español`, `Français`, and `हिन्दी` with matching audio read-aloud and `@media print` 1-page fridge sheet formatting.
 
 ---
 

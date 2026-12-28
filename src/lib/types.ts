@@ -4,7 +4,7 @@ export type TimeSlot = "morning" | "midday" | "evening" | "bedtime";
 
 export type PatientProfile = "adult" | "pregnant" | "child";
 
-export type ScheduleLang = "en" | "es" | "fr" | "tw";
+export type ScheduleLang = "en" | "es" | "fr" | "hi";
 
 export interface FoodNutrientNote {
   badge: string;

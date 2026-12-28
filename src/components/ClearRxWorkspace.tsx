@@ -96,7 +96,7 @@ export function ClearRxWorkspace() {
     const langParam = params.get("lang");
     const modeParam = params.get("mode");
 
-    if (langParam === "en" || langParam === "es" || langParam === "fr" || langParam === "tw") {
+    if (langParam === "en" || langParam === "es" || langParam === "fr" || langParam === "hi") {
       setInitialScheduleLang(langParam);
     }
     if (profileParam === "adult" || profileParam === "pregnant" || profileParam === "child") {

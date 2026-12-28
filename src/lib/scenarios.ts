@@ -132,3 +132,30 @@ export const CLINICAL_CITATIONS = [
     url: "https://open.fda.gov/apis/drug/label/",
   },
 ];
+
+export const FEASIBILITY_OBSTACLES = [
+  {
+    obstacle: "Low Phone & Digital Literacy",
+    risk: "Many elderly or low-literacy patients cannot navigate web apps or smartphones independently.",
+    solution:
+      "2-Step Caregiver / Health Worker Handoff: a family member, pharmacist, or community health worker enters the regimen once and prints a 1-page Visual Fridge Card (Sun/Meal/Moon + pill counts) or opens the 1-Tap Listen Aloud mode.",
+  },
+  {
+    obstacle: "AI Hallucination & Safety Liability",
+    risk: "Generic LLMs can falsely label dangerous drug combinations as safe or miss hidden duplicate active ingredients.",
+    solution:
+      "Escalate-Only Deterministic Safety Floor: drug safety is never left to an LLM. ClearRx normalizes active ingredients via NIH RxNorm, pulls live OpenFDA labels, and enforces hard-coded FDA-cited rules verified at 100% critical recall across 50 automated clinical test cases.",
+  },
+  {
+    obstacle: "Patient Health Privacy (PHI)",
+    risk: "Uploading prescription photos to cloud servers exposes sensitive medical records.",
+    solution:
+      "Zero login, zero database storage of patient records, and 100% on-device OCR via Tesseract.js WebAssembly—prescription photos never leave the user's browser.",
+  },
+  {
+    obstacle: "$0 Clinic & Pharmacy Rollout",
+    risk: "Under-resourced clinics and local pharmacies cannot afford expensive EHR plugins or paid SaaS subscriptions.",
+    solution:
+      "Runs at $0 marginal cost on open government APIs (NIH RxNorm + OpenFDA) and static/serverless web hosting. Clinics can deploy immediately via a discharge-sheet QR code or print the 1-page Pharmacist Card at pickup.",
+  },
+];

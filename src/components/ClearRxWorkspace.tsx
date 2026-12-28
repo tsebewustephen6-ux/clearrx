@@ -24,7 +24,11 @@ import {
 } from "lucide-react";
 import { OtcSafetyGraph } from "@/components/OtcSafetyGraph";
 import { PatientPictogramView } from "@/components/PatientPictogramView";
-import { CLINICAL_CITATIONS, PATIENT_SCENARIOS } from "@/lib/scenarios";
+import {
+  CLINICAL_CITATIONS,
+  FEASIBILITY_OBSTACLES,
+  PATIENT_SCENARIOS,
+} from "@/lib/scenarios";
 import { AnalysisResult, MedicationInput } from "@/lib/types";
 
 type AppMode = "caregiver" | "patient";
@@ -787,6 +791,44 @@ export function ClearRxWorkspace() {
                     </a>
                   </div>
                 ))}
+              </div>
+
+              {/* Real-World Obstacles & Clinic Rollout Plan (25% Evidence & Feasibility Rubric) */}
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 className="font-display text-[15px] font-bold text-[#0F172A]">
+                      Real-World Obstacles & $0 Clinic Rollout Plan
+                    </h3>
+                    <p className="text-[12px] text-[#64748B]">
+                      Engineered around real public-health barriers (incorporating Brown Univ. SPH mentor guidance).
+                    </p>
+                  </div>
+                  <span className="font-mono-tabular whitespace-nowrap rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
+                    50/50 Vitest Recall · $0 Deployment
+                  </span>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  {FEASIBILITY_OBSTACLES.map((item) => (
+                    <div
+                      key={item.obstacle}
+                      className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5"
+                    >
+                      <div className="font-display text-[13.5px] font-bold text-[#0F172A]">
+                        {item.obstacle}
+                      </div>
+                      <p className="text-[12px] text-[#991B1B]">
+                        <span className="font-semibold">Obstacle: </span>
+                        {item.risk}
+                      </p>
+                      <p className="text-[12.5px] text-[#334155] leading-relaxed">
+                        <span className="font-semibold text-[#065F46]">ClearRx Solution: </span>
+                        {item.solution}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}

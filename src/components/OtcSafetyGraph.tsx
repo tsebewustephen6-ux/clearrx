@@ -84,39 +84,33 @@ export function OtcSafetyGraph({
   return (
     <div className="clinical-card rounded-2xl p-5 sm:p-6">
       {/* Crisp Non-Squeezed Header */}
-      <div className="space-y-2.5 mb-4">
+      <div className="space-y-2 mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB] ring-4 ring-[#EFF6FF]" />
-            <h2 className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#0F172A]">
-              Interactive Live OTC Safety Graph
-            </h2>
-          </div>
+          <h2 className="font-display text-[20px] font-semibold tracking-[-0.015em] text-[#1C1917]">
+            Medication Conflict Map
+          </h2>
 
-          <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-medium text-[#64748B]">
+          <div className="flex flex-wrap items-center gap-3 text-[12px] font-medium text-[#57534E]">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#DC2626]" /> Critical
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#DC2626]" /> Danger
             </span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#D97706]" /> Caution
             </span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#059669]" /> Safe
-            </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563EB]" /> Rx
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0F766E]" /> Safe
             </span>
           </div>
         </div>
-        <p className="text-[13.5px] text-[#475569]">
-          Tap any common pharmacy medicine below to simulate real-time conflicts against active prescriptions.
+        <p className="text-[13.5px] text-[#57534E]">
+          Tap any everyday pharmacy medicine below to check if it is safe to take with your prescriptions.
         </p>
       </div>
 
       {/* What-If OTC Test Chips */}
-      <div className="mb-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-        <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#64748B] mb-2">
-          + Simulate Over-the-Counter (OTC) Pharmacy Addition
+      <div className="mb-4 rounded-xl bg-[#F7F6F2] border border-[#E7E5E0] p-3">
+        <div className="text-[11px] font-semibold text-[#57534E] mb-2">
+          Check an everyday pharmacy medicine:
         </div>
         <div className="flex flex-wrap gap-2">
           {COMMON_OTC_CHIPS.map((chip) => {
@@ -129,8 +123,8 @@ export function OtcSafetyGraph({
                 onClick={() => onToggleOtc(chip.name, chip.dose, chip.frequency)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
                   isAdded
-                    ? "bg-[#2563EB] border-[#2563EB] text-white shadow-xs"
-                    : "bg-white border-[#CBD5E1] text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB]"
+                    ? "bg-[#0F766E] border-[#0F766E] text-white shadow-xs"
+                    : "bg-white border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E] hover:text-[#0F766E]"
                 }`}
               >
                 {isAdded ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
@@ -317,16 +311,12 @@ export function OtcSafetyGraph({
               ? "#DC2626"
               : isCaut
               ? "#D97706"
-              : drug.isOtc
-              ? "#059669"
-              : "#2563EB";
+              : "#0F766E";
             const borderColor = isCrit
               ? "#FCA5A5"
               : isCaut
               ? "#FCD34D"
-              : drug.isOtc
-              ? "#A7F3D0"
-              : "#BFDBFE";
+              : "#99F6E4";
             const fillTint = isCrit
               ? "#FFF5F5"
               : isCaut
@@ -409,9 +399,8 @@ export function OtcSafetyGraph({
                   x={drug.isOtc ? -7 : -15}
                   y={16}
                   textAnchor="start"
-                  fill="#475569"
+                  fill="#57534E"
                   fontSize="9.5"
-                  fontFamily="var(--font-mono), monospace"
                   fontWeight="500"
                 >
                   {formatShortDose(drug.dose)}

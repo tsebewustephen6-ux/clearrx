@@ -1,26 +1,29 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-serif), Georgia, serif;
 }
 
 .font-display {
-  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.font-ui {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 .font-mono-tabular {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
 .clinical-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e7e5e0;
   box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 4px 12px rgba(15, 23, 42, 0.03);
+    0 1px 2px rgba(28, 25, 23, 0.03),
+    0 6px 18px rgba(28, 25, 23, 0.03);
 }
 
 @keyframes pulseEdge {
@@ -33,19 +36,16 @@
 }
 
 .animate-conflict-edge {
-  animation: pulseEdge 1.8s ease-in-out infinite;
+  animation: pulseEdge 1.9s ease-in-out infinite;
 }
 
 @media print {
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #1c1917 !important;
   }
   .no-print {
     display: none !important;
-  }
-  .print-only {
-    display: block !important;
   }
   .clinical-card {
     box-shadow: none !important;

@@ -210,7 +210,7 @@ export function PatientPictogramView({
               className={`min-h-[52px] inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-[16px] font-semibold transition-all cursor-pointer shadow-sm ${
                 isSpeaking
                   ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
-                  : "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                  : "bg-[#0F766E] text-white hover:bg-[#115E59]"
               }`}
             >
               {isSpeaking ? (
@@ -239,9 +239,9 @@ export function PatientPictogramView({
 
         {/* Live Caption Strip While Reading Aloud */}
         {activeSentence && (
-          <div className="mt-4 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-3 flex items-center gap-3 no-print">
-            <Volume2 className="h-5 w-5 shrink-0 text-[#2563EB] animate-pulse" />
-            <p className="text-[15px] font-medium text-[#1E3A8A]">{activeSentence}</p>
+          <div className="mt-4 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] px-4 py-3 flex items-center gap-3 no-print">
+            <Volume2 className="h-5 w-5 shrink-0 text-[#0F766E] animate-pulse" />
+            <p className="text-[15px] font-medium text-[#115E59]">{activeSentence}</p>
           </div>
         )}
 
@@ -339,9 +339,9 @@ export function PatientPictogramView({
                         </div>
 
                         {/* Visual Pill Count Dots */}
-                        <div className="flex items-center gap-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 shrink-0">
-                          <span className="h-3.5 w-6 rounded-full bg-[#2563EB]" />
-                          <span className="font-mono-tabular text-[14px] font-bold text-[#0F172A]">
+                        <div className="flex items-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-3 py-2 shrink-0">
+                          <span className="h-3.5 w-6 rounded-full bg-[#0F766E]" />
+                          <span className="text-[14px] font-bold text-[#1C1917]">
                             ×{item.pillsPerDose}
                           </span>
                         </div>
@@ -404,9 +404,9 @@ export function PatientPictogramView({
           <button
             type="button"
             onClick={onSwitchToCaregiver}
-            className="no-print text-[13px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
+            className="no-print text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
           >
-            ← Back to Clinical & FDA View
+            ← Back to Safety Checker
           </button>
         </div>
         <ol className="space-y-2.5 list-decimal list-inside text-[16px] text-[#0F172A]">

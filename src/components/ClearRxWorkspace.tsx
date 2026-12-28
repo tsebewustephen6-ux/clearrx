@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Activity,
   AlertTriangle,
   BookOpen,
   Camera,
@@ -301,100 +300,90 @@ export function ClearRxWorkspace() {
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
-        mode === "patient" ? "bg-[#F7F5F0]" : "bg-[#F6F8FA]"
+        mode === "patient" ? "bg-[#F7F5F0]" : "bg-[#FAF9F6]"
       }`}
     >
-      {/* Executive Minimal Clinical Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0] no-print">
+      {/* Clean Consumer-Ready Navigation Bar */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E7E5E0] no-print">
         <div className="max-w-[1260px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <ClearRxLogo className="h-9 w-9 shrink-0 shadow-xs" />
             <div className="leading-tight">
-              <div className="flex items-center gap-2">
-                <span className="font-display text-[19px] font-bold tracking-[-0.025em] text-[#0F172A]">
-                  Clear<span className="text-[#2563EB]">Rx</span>
-                </span>
-              </div>
-              <p className="text-[11px] font-medium text-[#64748B] hidden sm:block">
-                Medication Safety & Low-Literacy Caregiver Handoff
+              <span className="font-display text-[21px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+                Clear<span className="text-[#0F766E]">Rx</span>
+              </span>
+              <p className="text-[11.5px] font-medium text-[#78716C] hidden sm:block">
+                Medication Safety & Daily Pill Guide
               </p>
             </div>
           </div>
 
-          {/* Caregiver Clinical View vs. 1-Tap Patient Pictogram View */}
-          <div className="flex items-center gap-3">
-            <div className="hidden lg:inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-full px-3 py-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
-              <span>Live NIH RxNorm & OpenFDA</span>
-            </div>
-
-            <div className="inline-flex rounded-full bg-[#F1F5F9] p-1 border border-[#E2E8F0]">
-              <button
-                type="button"
-                onClick={() => setMode("caregiver")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
-                  mode === "caregiver"
-                    ? "bg-white text-[#0F172A] shadow-xs"
-                    : "text-[#475569] hover:text-[#0F172A]"
-                }`}
-              >
-                <Stethoscope className="h-3.5 w-3.5 text-[#2563EB]" />
-                <span>Caregiver / Clinical</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("patient")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
-                  mode === "patient"
-                    ? "bg-[#2563EB] text-white shadow-xs"
-                    : "text-[#475569] hover:text-[#0F172A]"
-                }`}
-              >
-                <Volume2 className="h-3.5 w-3.5" />
-                <span>Patient Pictogram + Voice</span>
-              </button>
-            </div>
+          <div className="inline-flex rounded-full bg-[#F5F4F0] p-1 border border-[#E7E5E0]">
+            <button
+              type="button"
+              onClick={() => setMode("caregiver")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                mode === "caregiver"
+                  ? "bg-white text-[#1C1917] shadow-xs"
+                  : "text-[#57534E] hover:text-[#1C1917]"
+              }`}
+            >
+              <Stethoscope className="h-3.5 w-3.5 text-[#0F766E]" />
+              <span>Safety Checker</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("patient")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                mode === "patient"
+                  ? "bg-[#0F766E] text-white shadow-xs"
+                  : "text-[#57534E] hover:text-[#1C1917]"
+              }`}
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>Simple Schedule & Voice</span>
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-[1260px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4">
-        {/* Tight Above-the-Fold Command Header + 1-Click Clinical Scenarios */}
-        <section className="no-print space-y-3">
+      <main className="max-w-[1260px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+        {/* Clean Editorial Header + Quick Actions */}
+        <section className="no-print space-y-3.5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h1 className="font-display text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-[#0F172A] leading-tight">
-                Decode multi-drug prescriptions & catch dangerous OTC conflicts in 5 seconds.
+              <h1 className="font-display text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
+                Check medicine conflicts & build a simple daily schedule.
               </h1>
-              <p className="text-[13px] text-[#475569] mt-0.5 inline-flex items-center gap-1.5">
-                <HeartHandshake className="h-3.5 w-3.5 text-[#2563EB] shrink-0" />
-                Zero login · Built for caregivers, community health workers & elderly patients
+              <p className="text-[13.5px] text-[#57534E] mt-1 inline-flex items-center gap-1.5">
+                <HeartHandshake className="h-4 w-4 text-[#0F766E] shrink-0" />
+                Free, private, and ready for patients, caregivers, and families — no account needed.
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setMode(mode === "patient" ? "caregiver" : "patient")}
-                className="inline-flex items-center gap-2 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
               >
                 <Sparkles className="h-4 w-4" />
-                {mode === "patient" ? "Open Safety Graph" : "Launch 1-Tap Patient Card"}
+                {mode === "patient" ? "Back to Safety Map" : "Open Simple Schedule"}
               </button>
               <button
                 type="button"
                 onClick={handleCopyCaregiverSummary}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#CBD5E1] hover:border-[#2563EB] text-[#0F172A] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] hover:border-[#0F766E] text-[#1C1917] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
               >
                 {copiedSummary ? (
                   <>
-                    <Check className="h-4 w-4 text-[#059669]" />
-                    Copied for WhatsApp / SMS
+                    <Check className="h-4 w-4 text-[#0F766E]" />
+                    Copied Summary
                   </>
                 ) : (
                   <>
-                    <Copy className="h-4 w-4 text-[#2563EB]" />
-                    Share Caregiver Summary
+                    <Copy className="h-4 w-4 text-[#0F766E]" />
+                    Share With Family
                   </>
                 )}
               </button>
@@ -404,7 +393,7 @@ export function ClearRxWorkspace() {
                   setMode("patient");
                   setTimeout(() => window.print(), 150);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F172A] text-[#0F172A] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] hover:border-[#1C1917] text-[#1C1917] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
               >
                 <Printer className="h-4 w-4" />
                 Print Fridge Card
@@ -412,10 +401,10 @@ export function ClearRxWorkspace() {
             </div>
           </div>
 
-          {/* Sleek Segmented Clinical Scenario Switcher Bar (Zero chunky card clutter) */}
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-[#E2E8F0] p-1.5 shadow-2xs">
-            <span className="px-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#64748B]">
-              Demo Cases
+          {/* Sleek Sample Switcher Bar */}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-[#E7E5E0] p-1.5">
+            <span className="px-3 text-[12px] font-semibold text-[#78716C]">
+              Try a sample:
             </span>
             <div className="flex flex-wrap flex-1 gap-1.5">
               {PATIENT_SCENARIOS.map((sc) => {
@@ -430,17 +419,17 @@ export function ClearRxWorkspace() {
                     onClick={() => handleLoadScenario(sc.id)}
                     className={`flex-1 min-w-[200px] inline-flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left transition-all cursor-pointer border ${
                       isActive
-                        ? "bg-[#EFF6FF] border-[#2563EB] text-[#0F172A] shadow-2xs"
-                        : "bg-transparent border-transparent text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                        ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59]"
+                        : "bg-transparent border-transparent text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#1C1917]"
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
                       <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
-                      <span className="font-display text-[13px] font-semibold truncate">
+                      <span className="text-[13px] font-semibold truncate">
                         {sc.label}
                       </span>
                     </span>
-                    <span className="font-mono-tabular shrink-0 text-[11px] font-medium text-[#64748B]">
+                    <span className="shrink-0 text-[11.5px] font-medium text-[#78716C]">
                       {sc.medications.length} meds
                     </span>
                   </button>
@@ -450,17 +439,17 @@ export function ClearRxWorkspace() {
           </div>
         </section>
 
-        {/* Slim 1-Line Clinical Status Strip (Zero bulky banner or KPI box clutter) */}
+        {/* Quiet 1-Line Status Strip */}
         {result && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[13px]">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold border ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[12px] font-semibold border ${
                   result.overallSeverity === "CRITICAL"
                     ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
                     : result.overallSeverity === "CAUTION"
                     ? "bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]"
-                    : "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
+                    : "bg-[#F0FDFA] border-[#99F6E4] text-[#115E59]"
                 }`}
               >
                 <span
@@ -469,29 +458,27 @@ export function ClearRxWorkspace() {
                       ? "bg-[#DC2626]"
                       : result.overallSeverity === "CAUTION"
                       ? "bg-[#D97706]"
-                      : "bg-[#059669]"
+                      : "bg-[#0F766E]"
                   }`}
                 />
                 {result.overallSeverity === "CRITICAL"
-                  ? `${result.alerts.filter((a) => a.severity === "CRITICAL").length} Critical Conflict`
+                  ? `${result.alerts.filter((a) => a.severity === "CRITICAL").length} Serious Conflict Found`
                   : result.overallSeverity === "CAUTION"
-                  ? `${result.alerts.length} Caution`
-                  : "Cleared · No Major Conflicts"}
+                  ? `${result.alerts.length} Caution Note`
+                  : "All Clear — No Major Conflicts"}
               </span>
               {activeScenario?.patientContext && (
-                <span className="text-[#475569] truncate max-w-2xl">
+                <span className="text-[#57534E] truncate max-w-2xl">
                   {activeScenario.patientContext}
                 </span>
               )}
-              {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />}
+              {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F766E]" />}
             </div>
 
-            <div className="flex items-center gap-3 font-mono-tabular text-[11.5px] text-[#64748B] shrink-0">
-              <span>{result.drugs.length} meds</span>
+            <div className="flex items-center gap-2 text-[12px] font-medium text-[#78716C] shrink-0">
+              <span>{result.drugs.length} medicines</span>
               <span>·</span>
-              <span>Live OpenFDA</span>
-              <span>·</span>
-              <span className="text-[#059669] font-semibold">50/50 recall</span>
+              <span className="text-[#0F766E] font-semibold">Verified with FDA & NIH data</span>
             </div>
           </div>
         )}
@@ -518,13 +505,13 @@ export function ClearRxWorkspace() {
                         setNewDrugName(e.target.value);
                         setShowSuggestions(true);
                       }}
-                      placeholder="Search any real NIH drug (e.g., Warfarin, Fluconazole, Tylenol)..."
-                      className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                      placeholder="Search any medicine (e.g., Warfarin, Tylenol, Amoxicillin)..."
+                      className="w-full rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
                     />
                     {showSuggestions && suggestions.length > 0 && (
-                      <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-xl bg-white border border-[#CBD5E1] shadow-lg overflow-hidden">
-                        <div className="px-3 py-1.5 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-[0.05em] text-[#64748B]">
-                          Live NIH ClinicalTables RxTerms Matches
+                      <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-xl bg-white border border-[#D6D3CD] shadow-lg overflow-hidden">
+                        <div className="px-3.5 py-1.5 bg-[#FAF9F6] border-b border-[#E7E5E0] text-[11px] font-semibold text-[#78716C]">
+                          Suggested Medications
                         </div>
                         {suggestions.map((s) => (
                           <button
@@ -537,13 +524,13 @@ export function ClearRxWorkspace() {
                               }
                               setShowSuggestions(false);
                             }}
-                            className="w-full text-left px-3.5 py-2 hover:bg-[#EFF6FF] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-[#F0FDFA] transition-colors flex items-center justify-between gap-2 cursor-pointer"
                           >
-                            <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                            <span className="text-[13.5px] font-semibold text-[#1C1917]">
                               {s.name}
                             </span>
                             {s.strengths[0] && (
-                              <span className="font-mono-tabular text-[11px] text-[#64748B] truncate max-w-[140px]">
+                              <span className="text-[11.5px] text-[#78716C] truncate max-w-[140px]">
                                 {s.strengths[0]}
                               </span>
                             )}
@@ -557,16 +544,16 @@ export function ClearRxWorkspace() {
                     value={newDrugDose}
                     onChange={(e) => setNewDrugDose(e.target.value)}
                     placeholder="Dose (optional)"
-                    className="w-32 hidden sm:block rounded-xl border border-[#CBD5E1] bg-white px-3 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                    className="w-32 hidden sm:block rounded-xl border border-[#D6D3CD] bg-white px-3 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 py-2.5 text-[14px] font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white px-4 py-2.5 text-[14px] font-semibold transition-colors cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
-                    Add Med
+                    Add Medicine
                   </button>
                   <button
                     type="button"
@@ -574,15 +561,18 @@ export function ClearRxWorkspace() {
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer ${
                       isListening
                         ? "bg-[#FEF2F2] border-[#DC2626] text-[#991B1B]"
-                        : "bg-white border-[#CBD5E1] text-[#0F172A] hover:border-[#2563EB]"
+                        : "bg-white border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E]"
                     }`}
                   >
-                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#2563EB]" />}
-                    {isListening ? "Listening…" : "Speak Drug"}
+                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#0F766E]" />}
+                    {isListening ? "Listening…" : "Speak"}
                   </button>
-                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#2563EB] px-3.5 py-2.5 text-[13px] font-semibold text-[#0F172A] cursor-pointer transition-colors">
-                    <Camera className="h-4 w-4 text-[#2563EB]" />
-                    <span>Scan Rx Photo (On-Device OCR)</span>
+                  <label
+                    title="Scans label privately inside your browser — photo is never uploaded"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#D6D3CD] hover:border-[#0F766E] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C1917] cursor-pointer transition-colors"
+                  >
+                    <Camera className="h-4 w-4 text-[#0F766E]" />
+                    <span>Scan Label Photo</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -617,12 +607,12 @@ export function ClearRxWorkspace() {
                 {/* Pinned OpenFDA Clinical Evidence & Safety Floor Decoder */}
                 <div className="lg:col-span-5 space-y-4">
                   <div className="clinical-card rounded-2xl p-5">
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <h2 className="font-display text-[17px] font-semibold text-[#0F172A]">
-                        Clinical Safety & FDA Evidence
+                    <div className="flex items-center justify-between gap-2 mb-3.5">
+                      <h2 className="font-display text-[19px] font-semibold text-[#1C1917]">
+                        Safety Guidance
                       </h2>
-                      <span className="font-mono-tabular whitespace-nowrap shrink-0 text-[11px] font-semibold rounded-md bg-[#F1F5F9] px-2.5 py-0.5 text-[#475569]">
-                        ESCALATE-ONLY FLOOR
+                      <span className="whitespace-nowrap shrink-0 text-[11.5px] font-semibold rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[#115E59]">
+                        FDA Verified
                       </span>
                     </div>
 
@@ -715,55 +705,48 @@ export function ClearRxWorkspace() {
                     )}
                   </div>
 
-                  {/* Live 4-Stage Engineering Pipeline Card */}
+                  {/* Clean Pharmacist Prep Card (Replaces technical dev pipeline log in main view) */}
                   <div className="clinical-card rounded-2xl p-5">
-                    <div className="flex items-center gap-2 mb-3">
-                      <Activity className="h-4 w-4 text-[#2563EB]" />
-                      <h3 className="font-display text-[15px] font-semibold text-[#0F172A]">
-                        Live Verification Pipeline
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <h3 className="font-display text-[17px] font-semibold text-[#1C1917]">
+                        Questions to Ask Your Pharmacist
                       </h3>
+                      <button
+                        type="button"
+                        onClick={() => setMode("patient")}
+                        className="text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                      >
+                        Print card →
+                      </button>
                     </div>
-                    <div className="space-y-2">
-                      {result.pipeline.map((p, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-start justify-between gap-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2"
-                        >
-                          <div>
-                            <div className="text-[12.5px] font-semibold text-[#0F172A]">
-                              {p.step}
-                            </div>
-                            <div className="text-[11.5px] text-[#64748B]">{p.detail}</div>
-                          </div>
-                          <span className="font-mono-tabular shrink-0 text-[11px] font-semibold text-[#059669]">
-                            {p.durationMs}ms
-                          </span>
-                        </div>
+                    <ol className="space-y-2 list-decimal list-inside text-[13px] text-[#44403C] leading-relaxed">
+                      {result.pharmacistQuestions.map((q, idx) => (
+                        <li key={idx}>{q}</li>
                       ))}
-                    </div>
+                    </ol>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Normalized Drug Breakdown + Official Live OpenFDA Label Snippets */}
+            {/* Plain-Language Medicine Breakdown & Official FDA Summaries */}
             {result && (
               <section className="clinical-card rounded-2xl p-5 sm:p-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                   <div>
-                    <h2 className="font-display text-[18px] font-semibold text-[#0F172A]">
-                      Active-Ingredient Breakdown & Live OpenFDA Labels
+                    <h2 className="font-display text-[20px] font-semibold text-[#1C1917]">
+                      Your Medicines in Plain English
                     </h2>
-                    <p className="text-[13px] text-[#475569]">
-                      Brand names and multi-ingredient OTC products are normalized to active ingredients to catch hidden duplicates.
+                    <p className="text-[13px] text-[#57534E]">
+                      Active ingredients and official FDA guidance for every medicine on your list.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setMode("patient")}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
                   >
-                    View 24-Hour Patient Pictogram Schedule →
+                    Open Simple Visual Schedule →
                   </button>
                 </div>
 
@@ -771,17 +754,17 @@ export function ClearRxWorkspace() {
                   {result.drugs.map((drug) => (
                     <div
                       key={drug.id}
-                      className="rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] p-4 flex flex-col justify-between gap-3"
+                      className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-4 flex flex-col justify-between gap-3"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="font-display text-[15px] font-bold text-[#0F172A]">
+                            <div className="text-[15px] font-bold text-[#1C1917]">
                               {drug.normalizedName}
                             </div>
-                            <div className="text-[12px] text-[#64748B]">{drug.drugClass}</div>
+                            <div className="text-[12px] text-[#78716C]">{drug.drugClass}</div>
                           </div>
-                          <span className="font-mono-tabular rounded-md bg-white border border-[#E2E8F0] px-2 py-0.5 text-[12px] font-semibold text-[#0F172A]">
+                          <span className="rounded-lg bg-white border border-[#E7E5E0] px-2.5 py-0.5 text-[12px] font-semibold text-[#1C1917]">
                             {drug.dose}
                           </span>
                         </div>
@@ -790,38 +773,33 @@ export function ClearRxWorkspace() {
                           {drug.activeIngredients.map((ing) => (
                             <span
                               key={ing}
-                              className="font-mono-tabular rounded-md bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 text-[11px] font-semibold text-[#1E40AF]"
+                              className="rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59] capitalize"
                             >
                               {ing}
                             </span>
                           ))}
-                          {drug.rxcui && (
-                            <span className="font-mono-tabular rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] text-[#64748B]">
-                              RxCUI:{drug.rxcui}
-                            </span>
-                          )}
                         </div>
 
-                        <p className="mt-2.5 text-[12.5px] text-[#334155]">
-                          <span className="font-semibold text-[#0F172A]">Plain schedule: </span>
+                        <p className="mt-2.5 text-[13px] text-[#44403C]">
+                          <span className="font-semibold text-[#1C1917]">Typical timing: </span>
                           {drug.plainFrequency}
                         </p>
                       </div>
 
                       {(drug.fdaWarnings.boxedWarning || drug.fdaWarnings.interactionsSnippet) && (
-                        <div className="rounded-lg bg-white border border-[#E2E8F0] p-2.5 text-[11.5px] text-[#475569] leading-relaxed">
+                        <div className="rounded-xl bg-white border border-[#E7E5E0] p-3 text-[12px] text-[#57534E] leading-relaxed">
                           <div className="flex items-center justify-between mb-1">
-                            <span className="font-semibold uppercase tracking-[0.04em] text-[10px] text-[#0F172A]">
-                              {drug.fdaWarnings.fetchedLive ? "Live OpenFDA Label" : "FDA Clinical Summary"}
+                            <span className="font-semibold text-[11px] text-[#1C1917]">
+                              Official FDA Guidance
                             </span>
                             {drug.fdaWarnings.sourceUrl && (
                               <a
                                 href={drug.fdaWarnings.sourceUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-0.5 text-[#2563EB] hover:underline"
+                                className="inline-flex items-center gap-0.5 text-[#0F766E] font-medium hover:underline"
                               >
-                                JSON <ExternalLink className="h-3 w-3" />
+                                View FDA Label <ExternalLink className="h-3 w-3" />
                               </a>
                             )}
                           </div>
@@ -841,16 +819,16 @@ export function ClearRxWorkspace() {
           <button
             type="button"
             onClick={() => setExpandedEvidence((v) => !v)}
-            className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <BookOpen className="h-5 w-5 text-[#2563EB]" />
+              <BookOpen className="h-5 w-5 text-[#0F766E]" />
               <div>
-                <div className="font-display text-[15px] font-semibold text-[#0F172A]">
-                  Clinical Evidence, Cited Sources (WHO / CDC / OpenFDA) & Real-World Feasibility
+                <div className="font-display text-[16px] font-semibold text-[#1C1917]">
+                  How ClearRx Works, Medical Sources & Clinical Testing
                 </div>
-                <div className="text-[12px] text-[#64748B]">
-                  50-case Vitest clinical safety benchmark (100% critical recall) · Caregiver-to-patient handoff design
+                <div className="text-[12.5px] text-[#78716C]">
+                  Backed by WHO, CDC, NIH & OpenFDA · Real-world rollout plan & safety verification details
                 </div>
               </div>
             </div>

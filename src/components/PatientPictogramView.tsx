@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Droplets,
+  Globe,
   Moon,
   Plus,
   Printer,
@@ -23,7 +24,8 @@ import {
   getPurposeMeta,
   getRiskMeta,
 } from "@/components/MedicationPictograms";
-import { AnalysisResult, TimeSlot } from "@/lib/types";
+import { SCHEDULE_I18N } from "@/lib/i18n";
+import { AnalysisResult, ScheduleLang, TimeSlot } from "@/lib/types";
 
 interface PatientPictogramViewProps {
   result: AnalysisResult;
@@ -85,10 +87,12 @@ export function PatientPictogramView({
   onSwitchToCaregiver,
 }: PatientPictogramViewProps) {
   const [takenKeys, setTakenKeys] = useState<Record<string, boolean>>({});
+  const [lang, setLang] = useState<ScheduleLang>("en");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
   const [activeSentence, setActiveSentence] = useState<string | null>(null);
 
+  const t = SCHEDULE_I18N[lang];
   const criticalAlerts = result.alerts.filter((a) => a.severity === "CRITICAL");
   const drugById = new Map(result.drugs.map((d) => [d.id, d]));
 
@@ -97,14 +101,16 @@ export function PatientPictogramView({
   };
 
   const buildSpokenSentences = (): string[] => {
-    const sentences: string[] = ["Hello. Here is your daily ClearRx medicine guide."];
+    const sentences: string[] = [t.guideTitle + "."];
     if (criticalAlerts.length > 0) {
-      sentences.push("Important warning. Do not take these medicines together without asking your pharmacist.");
+      sentences.push(`${t.stopHeading}. ${t.stopSub}`);
       for (const a of criticalAlerts) {
-        sentences.push(`${a.drugNames[0]} and ${a.drugNames[1]}. ${a.plainExplanation}`);
+        const pairText =
+          a.drugIds[0] === a.drugIds[1]
+            ? `${a.drugNames[0]}.`
+            : `${a.drugNames[0]} + ${a.drugNames[1]}.`;
+        sentences.push(`${pairText} ${a.plainExplanation}`);
       }
-    } else {
-      sentences.push("Good news. No serious conflicts were found in your list.");
     }
 
     const order: TimeSlot[] = ["morning", "midday", "evening", "bedtime"];
@@ -113,7 +119,13 @@ export function PatientPictogramView({
       if (items.length === 0) continue;
       for (const item of items) {
         sentences.push(
-          `For ${SLOT_META[slot].label}: ${item.drugName}, ${item.dose}. ${item.simpleInstruction}`
+          `${t.slots[slot].label}: ${item.drugName}, ${item.dose}. ${
+            item.withFood === "WITH_FOOD"
+              ? t.withFood
+              : item.withFood === "EMPTY_STOMACH"
+              ? t.emptyStomach
+              : t.withWater
+          }.`
         );
       }
     }
@@ -148,8 +160,10 @@ export function PatientPictogramView({
 
     setTimeout(() => {
       const voices = synth.getVoices();
+      const targetPrefix = t.speechLang.split("-")[0];
       const preferredVoice =
-        voices.find((v) => v.lang.startsWith("en") && /natural|google|zira|david|aria/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix) && /natural|google|zira|david|aria/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
         voices.find((v) => v.lang.startsWith("en")) ||
         null;
 
@@ -166,7 +180,7 @@ export function PatientPictogramView({
         setActiveSentence(text);
         const utterance = new SpeechSynthesisUtterance(text);
         if (preferredVoice) utterance.voice = preferredVoice;
-        utterance.lang = preferredVoice?.lang || "en-US";
+        utterance.lang = preferredVoice?.lang || t.speechLang;
         utterance.rate = 0.94;
         utterance.volume = 1;
 
@@ -209,11 +223,32 @@ export function PatientPictogramView({
             />
             <div>
               <h2 className="font-display text-[26px] sm:text-[30px] font-semibold text-[#1C1917] leading-tight">
-                Your Daily Pill Guide
+                {t.guideTitle}
               </h2>
               <p className="text-[15px] text-[#57534E] mt-1">
-                Match the picture, meal icon, and time of day. Tap Listen to hear it read out loud.
+                {t.guideSubtitle}
               </p>
+              {/* 1-Tap Multilingual Switcher (English, Español, Français, Twi) */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 no-print">
+                <Globe className="h-3.5 w-3.5 text-[#0F766E] mr-0.5" />
+                {(Object.keys(SCHEDULE_I18N) as ScheduleLang[]).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => {
+                      stopSpeech();
+                      setLang(code);
+                    }}
+                    className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold transition-colors cursor-pointer border ${
+                      lang === code
+                        ? "bg-[#0F766E] border-[#0F766E] text-white"
+                        : "bg-[#FAF9F6] border-[#E7E5E0] text-[#57534E] hover:border-[#0F766E]"
+                    }`}
+                  >
+                    {SCHEDULE_I18N[code].langLabel}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -230,12 +265,12 @@ export function PatientPictogramView({
               {isSpeaking ? (
                 <>
                   <VolumeX className="h-5 w-5" />
-                  Stop Audio
+                  {t.stop}
                 </>
               ) : (
                 <>
                   <Volume2 className="h-5 w-5" />
-                  Listen Aloud
+                  {t.listen}
                 </>
               )}
             </button>
@@ -246,7 +281,7 @@ export function PatientPictogramView({
               className="min-h-[54px] inline-flex items-center justify-center gap-2 rounded-full bg-white border-2 border-[#1C1917] px-5 py-3 text-[15px] font-semibold text-[#1C1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer"
             >
               <Printer className="h-5 w-5" />
-              Print Card
+              {t.print}
             </button>
           </div>
         </div>
@@ -275,16 +310,17 @@ export function PatientPictogramView({
             </div>
             <div>
               <h3 className="font-display text-[21px] font-semibold text-[#991B1B]">
-                STOP: Do Not Mix These
+                {t.stopHeading}
               </h3>
               <p className="text-[14.5px] text-[#7F1D1D]">
-                Show this red box to your pharmacist before taking both.
+                {t.stopSub}
               </p>
             </div>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             {criticalAlerts.map((alert) => {
+              const isSingleProfile = alert.drugIds[0] === alert.drugIds[1];
               const dA = drugById.get(alert.drugIds[0]);
               const dB = drugById.get(alert.drugIds[1]);
               const risk = getRiskMeta(alert.title, alert.type);
@@ -295,7 +331,7 @@ export function PatientPictogramView({
                   key={alert.id}
                   className="rounded-2xl bg-white border border-[#FECACA] p-4 space-y-3"
                 >
-                  {/* Visual Conflict Equation: Pill A + Pill B -> Risk */}
+                  {/* Visual Conflict Equation: Pill A (+ Pill B) -> Risk */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex items-center gap-2 rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-2.5 py-1.5">
                       <MedicineFormIcon
@@ -303,23 +339,26 @@ export function PatientPictogramView({
                         tone="red"
                         size="sm"
                       />
-                      <span className="text-[13.5px] font-bold text-[#1C1917] max-w-[110px] truncate">
+                      <span className="text-[13.5px] font-bold text-[#1C1917] max-w-[120px] truncate">
                         {alert.drugNames[0]}
                       </span>
                     </div>
 
-                    <Plus className="h-4 w-4 text-[#DC2626] shrink-0" />
-
-                    <div className="inline-flex items-center gap-2 rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-2.5 py-1.5">
-                      <MedicineFormIcon
-                        form={detectMedicineForm(dB?.normalizedName ?? alert.drugNames[1], dB?.dose ?? "", Boolean(dB?.isOtc))}
-                        tone="red"
-                        size="sm"
-                      />
-                      <span className="text-[13.5px] font-bold text-[#1C1917] max-w-[110px] truncate">
-                        {alert.drugNames[1]}
-                      </span>
-                    </div>
+                    {!isSingleProfile && (
+                      <>
+                        <Plus className="h-4 w-4 text-[#DC2626] shrink-0" />
+                        <div className="inline-flex items-center gap-2 rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-2.5 py-1.5">
+                          <MedicineFormIcon
+                            form={detectMedicineForm(dB?.normalizedName ?? alert.drugNames[1], dB?.dose ?? "", Boolean(dB?.isOtc))}
+                            tone="red"
+                            size="sm"
+                          />
+                          <span className="text-[13.5px] font-bold text-[#1C1917] max-w-[120px] truncate">
+                            {alert.drugNames[1]}
+                          </span>
+                        </div>
+                      </>
+                    )}
 
                     <ArrowRight className="h-4 w-4 text-[#78716C] shrink-0" />
 
@@ -359,9 +398,9 @@ export function PatientPictogramView({
                   </div>
                   <div>
                     <h3 className="font-display text-[21px] font-semibold text-[#1C1917]">
-                      {meta.label}
+                      {t.slots[slot].label}
                     </h3>
-                    <p className="text-[14px] text-[#57534E]">{meta.sublabel}</p>
+                    <p className="text-[14px] text-[#57534E]">{t.slots[slot].sublabel}</p>
                   </div>
                 </div>
                 <span className="rounded-full bg-white/90 border border-[#E7E5E0] px-3 py-1 text-[13px] font-bold text-[#1C1917]">
@@ -407,7 +446,7 @@ export function PatientPictogramView({
 
                         {/* Giant Visual Dose Count */}
                         <div className="text-center rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] px-3.5 py-2 shrink-0">
-                          <div className="text-[11px] font-semibold text-[#78716C] uppercase">Take</div>
+                          <div className="text-[11px] font-semibold text-[#78716C] uppercase">{t.take}</div>
                           <div className="text-[20px] font-bold text-[#1C1917] leading-none mt-0.5">
                             {item.pillsPerDose}
                           </div>
@@ -418,27 +457,27 @@ export function PatientPictogramView({
                       <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
                         {item.withFood === "WITH_FOOD" ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-3.5 py-1.5 text-[#115E59]">
-                            <Utensils className="h-4 w-4" /> With food
+                            <Utensils className="h-4 w-4" /> {t.withFood}
                           </span>
                         ) : item.withFood === "EMPTY_STOMACH" ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-1.5 text-[#92400E]">
-                            <Droplets className="h-4 w-4" /> Empty stomach
+                            <Droplets className="h-4 w-4" /> {t.emptyStomach}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F4F0] border border-[#E7E5E0] px-3.5 py-1.5 text-[#44403C]">
-                            <Droplets className="h-4 w-4" /> With water
+                            <Droplets className="h-4 w-4" /> {t.withWater}
                           </span>
                         )}
 
                         {item.hasCriticalAlert && (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-1.5 text-[#991B1B]">
-                            <ShieldAlert className="h-4 w-4" /> Ask pharmacist first
+                            <ShieldAlert className="h-4 w-4" /> {t.askFirst}
                           </span>
                         )}
 
                         {item.spacingNote && (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-1.5 text-[#92400E]">
-                            <Clock className="h-4 w-4" /> 4 hr gap from calcium/iron
+                            <Clock className="h-4 w-4" /> {t.spacingBadge}
                           </span>
                         )}
                       </div>
@@ -453,7 +492,7 @@ export function PatientPictogramView({
                         }`}
                       >
                         <CheckCircle2 className="h-5 w-5" />
-                        {isTaken ? "Taken Today" : "Mark Taken"}
+                        {isTaken ? t.takenToday : t.markTaken}
                       </button>
                     </div>
                   );
@@ -468,14 +507,14 @@ export function PatientPictogramView({
       <div className="clinical-card rounded-[24px] p-5 sm:p-6 bg-white">
         <div className="flex items-center justify-between gap-3 mb-3">
           <h3 className="font-display text-[20px] font-semibold text-[#1C1917]">
-            Ask Your Pharmacist
+            {t.askPharmacist}
           </h3>
           <button
             type="button"
             onClick={onSwitchToCaregiver}
             className="no-print text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
           >
-            Back to Safety Checker
+            {t.backToChecker}
           </button>
         </div>
         <ol className="space-y-2 list-decimal list-inside text-[15.5px] text-[#44403C]">

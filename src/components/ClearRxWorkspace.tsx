@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  Baby,
   BookOpen,
   Camera,
   Check,
@@ -13,6 +14,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  FileText,
   HeartHandshake,
   Loader2,
   Mic,
@@ -22,6 +24,8 @@ import {
   ShieldAlert,
   Sparkles,
   Stethoscope,
+  User,
+  Utensils,
   Volume2,
 } from "lucide-react";
 import { ClearRxLogo } from "@/components/ClearRxLogo";
@@ -38,7 +42,7 @@ import {
   FEASIBILITY_OBSTACLES,
   PATIENT_SCENARIOS,
 } from "@/lib/scenarios";
-import { AnalysisResult, MedicationInput } from "@/lib/types";
+import { AnalysisResult, MedicationInput, PatientProfile } from "@/lib/types";
 
 type AppMode = "caregiver" | "patient";
 
@@ -67,11 +71,15 @@ interface SpeechRecognitionLike {
 export function ClearRxWorkspace() {
   const [mode, setMode] = useState<AppMode>("caregiver");
   const [activeScenarioId, setActiveScenarioId] = useState<string>(PATIENT_SCENARIOS[0].id);
+  const [patientProfile, setPatientProfile] = useState<PatientProfile>(PATIENT_SCENARIOS[0].patientProfile);
   const [medications, setMedications] = useState<MedicationInput[]>(PATIENT_SCENARIOS[0].medications);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
   const [expandedEvidence, setExpandedEvidence] = useState<boolean>(false);
+  const [showNoteParser, setShowNoteParser] = useState<boolean>(false);
+  const [clinicNote, setClinicNote] = useState<string>("");
+  const [isParsingNote, setIsParsingNote] = useState<boolean>(false);
 
   // Quick Add / Voice / OCR inputs
   const [newDrugName, setNewDrugName] = useState("");
@@ -123,7 +131,7 @@ export function ClearRxWorkspace() {
     setTimeout(() => setCopiedSummary(false), 2200);
   };
 
-  const runAnalysis = useCallback(async (meds: MedicationInput[]) => {
+  const runAnalysis = useCallback(async (meds: MedicationInput[], profile: PatientProfile) => {
     if (meds.length === 0) {
       setResult(null);
       return;
@@ -133,7 +141,7 @@ export function ClearRxWorkspace() {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ medications: meds }),
+        body: JSON.stringify({ medications: meds, patientProfile: profile }),
       });
       if (!res.ok) throw new Error("Analysis failed");
       const data: AnalysisResult = await res.json();
@@ -147,15 +155,48 @@ export function ClearRxWorkspace() {
   }, []);
 
   useEffect(() => {
-    runAnalysis(medications);
-  }, [medications, runAnalysis]);
+    runAnalysis(medications, patientProfile);
+  }, [medications, patientProfile, runAnalysis]);
 
   const handleLoadScenario = (scenarioId: string) => {
     const sc = PATIENT_SCENARIOS.find((s) => s.id === scenarioId);
     if (!sc) return;
     setActiveScenarioId(sc.id);
+    setPatientProfile(sc.patientProfile);
     setMedications(sc.medications);
     setOcrStatus(null);
+  };
+
+  const handleParseNote = async (rawText?: string) => {
+    const noteToParse = (rawText ?? clinicNote).trim();
+    if (!noteToParse) return;
+    setIsParsingNote(true);
+    try {
+      const res = await fetch("/api/parse-note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: noteToParse }),
+      });
+      if (!res.ok) throw new Error("Parse failed");
+      const data = await res.json();
+      if (Array.isArray(data?.medications) && data.medications.length > 0) {
+        setActiveScenarioId("custom");
+        if (data.detectedProfile) setPatientProfile(data.detectedProfile);
+        setMedications(data.medications);
+        setShowNoteParser(false);
+        setOcrStatus(
+          `Found ${data.medications.length} medicine(s)${
+            data.detectedProfile ? ` and switched profile to ${data.detectedProfile}` : ""
+          }.`
+        );
+      } else {
+        setOcrStatus("No known medicines recognized in that note. Try naming the medicine (e.g., Ibuprofen, Warfarin, Iron).");
+      }
+    } catch {
+      setOcrStatus("Could not read that note right now. Please try typing the medicine name above.");
+    } finally {
+      setIsParsingNote(false);
+    }
   };
 
   const handleToggleOtc = (otcName: string, dose: string, frequency: string) => {
@@ -434,7 +475,7 @@ export function ClearRxWorkspace() {
                     key={sc.id}
                     type="button"
                     onClick={() => handleLoadScenario(sc.id)}
-                    className={`flex-1 min-w-[200px] inline-flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left transition-all cursor-pointer border ${
+                    className={`flex-1 min-w-[175px] inline-flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all cursor-pointer border ${
                       isActive
                         ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59]"
                         : "bg-transparent border-transparent text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#1C1917]"
@@ -442,12 +483,12 @@ export function ClearRxWorkspace() {
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
                       <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
-                      <span className="text-[13px] font-semibold truncate">
+                      <span className="text-[12.5px] font-semibold truncate">
                         {sc.label}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[11.5px] font-medium text-[#78716C]">
-                      {sc.medications.length} meds
+                    <span className="shrink-0 text-[11px] font-medium text-[#78716C]">
+                      {sc.medications.length}
                     </span>
                   </button>
                 );
@@ -508,8 +549,95 @@ export function ClearRxWorkspace() {
           />
         ) : (
           <div className="space-y-6">
-            {/* Caregiver Quick Intake Bar (Manual + Voice Mic + On-Device OCR Photo Upload) */}
-            <section className="clinical-card rounded-2xl p-4 sm:p-5 no-print">
+            {/* Caregiver Quick Intake Bar (Patient Profile + Search + Voice + Paste Note + Photo Scan) */}
+            <section className="clinical-card rounded-2xl p-4 sm:p-5 no-print space-y-3">
+              {/* Compact Who Is This For Toggle (Track 04: Adult / Pregnant / Child) */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2">
+                  <span className="text-[12px] font-semibold text-[#78716C]">Checking for:</span>
+                  <div className="inline-flex rounded-full bg-[#F5F4F0] p-0.5 border border-[#E7E5E0]">
+                    {(
+                      [
+                        { id: "adult", label: "Adult", Icon: User },
+                        { id: "pregnant", label: "Pregnant", Icon: Baby },
+                        { id: "child", label: "Child", Icon: Baby },
+                      ] as const
+                    ).map(({ id, label, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPatientProfile(id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold transition-all cursor-pointer ${
+                          patientProfile === id
+                            ? id === "adult"
+                              ? "bg-white text-[#1C1917] shadow-2xs"
+                              : "bg-[#0F766E] text-white shadow-2xs"
+                            : "text-[#57534E] hover:text-[#1C1917]"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowNoteParser((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  {showNoteParser ? "Hide note box" : "Paste clinic / family note"}
+                </button>
+              </div>
+
+              {showNoteParser && (
+                <div className="rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] p-3 space-y-2">
+                  <textarea
+                    rows={2}
+                    value={clinicNote}
+                    onChange={(e) => setClinicNote(e.target.value)}
+                    placeholder='Paste a messy message (e.g., "6 months pregnant taking iron and levothyroxine, can I take ibuprofen?")'
+                    className="w-full rounded-lg border border-[#D6D3CD] bg-white px-3 py-2 text-[13.5px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const s = "6 months pregnant taking prenatal iron and levothyroxine, can I take ibuprofen?";
+                          setClinicNote(s);
+                          handleParseNote(s);
+                        }}
+                        className="rounded-full bg-white border border-[#D6D3CD] px-2.5 py-1 text-[11.5px] font-medium text-[#57534E] hover:border-[#0F766E] hover:text-[#0F766E] cursor-pointer"
+                      >
+                        Try pregnancy note
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const s = "7 year old child with fever, gave tylenol and asking about aspirin or nyquil";
+                          setClinicNote(s);
+                          handleParseNote(s);
+                        }}
+                        className="rounded-full bg-white border border-[#D6D3CD] px-2.5 py-1 text-[11.5px] font-medium text-[#57534E] hover:border-[#0F766E] hover:text-[#0F766E] cursor-pointer"
+                      >
+                        Try child fever note
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isParsingNote || !clinicNote.trim()}
+                      onClick={() => handleParseNote()}
+                      className="rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white px-4 py-1.5 text-[12.5px] font-semibold cursor-pointer"
+                    >
+                      {isParsingNote ? "Checking..." : "Extract & Check"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <form onSubmit={handleAddManual} className="flex flex-col md:flex-row gap-3">
                 <div className="flex-1 flex gap-2 relative">
                   <div className="flex-1 relative">
@@ -652,6 +780,7 @@ export function ClearRxWorkspace() {
                         {result.alerts.map((alert) => {
                           const isSelected = selectedAlert?.id === alert.id;
                           const isCrit = alert.severity === "CRITICAL";
+                          const isSingleProfile = alert.drugIds[0] === alert.drugIds[1];
                           const drugA = result.drugs.find((d) => d.id === alert.drugIds[0]);
                           const drugB = result.drugs.find((d) => d.id === alert.drugIds[1]);
                           const risk = getRiskMeta(alert.title, alert.type);
@@ -678,23 +807,26 @@ export function ClearRxWorkspace() {
                                       tone={isCrit ? "red" : "amber"}
                                       size="sm"
                                     />
-                                    <span className="text-[11.5px] font-semibold text-[#1C1917] max-w-[82px] truncate">
+                                    <span className="text-[11.5px] font-semibold text-[#1C1917] max-w-[96px] truncate">
                                       {drugA?.rawName ?? alert.drugNames[0]}
                                     </span>
                                   </span>
 
-                                  <Plus className="h-3 w-3 text-[#78716C] shrink-0" />
-
-                                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-1.5 p-0.5">
-                                    <MedicineFormIcon
-                                      form={detectMedicineForm(drugB?.normalizedName ?? alert.drugNames[1], drugB?.dose ?? "", Boolean(drugB?.isOtc))}
-                                      tone={isCrit ? "red" : "amber"}
-                                      size="sm"
-                                    />
-                                    <span className="text-[11.5px] font-semibold text-[#1C1917] max-w-[82px] truncate">
-                                      {drugB?.rawName ?? alert.drugNames[1]}
-                                    </span>
-                                  </span>
+                                  {!isSingleProfile && (
+                                    <>
+                                      <Plus className="h-3 w-3 text-[#78716C] shrink-0" />
+                                      <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-1.5 p-0.5">
+                                        <MedicineFormIcon
+                                          form={detectMedicineForm(drugB?.normalizedName ?? alert.drugNames[1], drugB?.dose ?? "", Boolean(drugB?.isOtc))}
+                                          tone={isCrit ? "red" : "amber"}
+                                          size="sm"
+                                        />
+                                        <span className="text-[11.5px] font-semibold text-[#1C1917] max-w-[82px] truncate">
+                                          {drugB?.rawName ?? alert.drugNames[1]}
+                                        </span>
+                                      </span>
+                                    </>
+                                  )}
 
                                   <ArrowRight className="h-3 w-3 text-[#A8A29E] shrink-0" />
 
@@ -842,6 +974,21 @@ export function ClearRxWorkspace() {
                                 {ing}
                               </span>
                             ))}
+                            {drug.foodNutrientNote && (
+                              <span
+                                title={drug.foodNutrientNote.tip}
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                                  drug.foodNutrientNote.tone === "red"
+                                    ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+                                    : drug.foodNutrientNote.tone === "amber"
+                                    ? "bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]"
+                                    : "bg-white border-[#E7E5E0] text-[#44403C]"
+                                }`}
+                              >
+                                <Utensils className="h-2.5 w-2.5" />
+                                {drug.foodNutrientNote.badge}
+                              </span>
+                            )}
                           </div>
                         </div>
 

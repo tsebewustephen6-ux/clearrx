@@ -1,4 +1,158 @@
-import { NormalizedDrug, SafetyAlert, ScheduleItem, Severity, TimeSlot } from "./types";
+import { NormalizedDrug, PatientProfile, SafetyAlert, ScheduleItem, Severity, TimeSlot } from "./types";
+
+interface ProfileSafetyRule {
+  id: string;
+  profile: "pregnant" | "child";
+  ingredients: string[];
+  severity: Exclude<Severity, "SAFE">;
+  title: string;
+  plainExplanation: string;
+  clinicalMechanism: string;
+  actionStep: string;
+  fdaCitation: string;
+}
+
+/**
+ * FDA/CDC-grounded Pregnancy & Pediatric single-drug safety rules
+ * (powers Track 04: Maternal, Child & Reproductive Health).
+ */
+export const PROFILE_SAFETY_RULES: ProfileSafetyRule[] = [
+  {
+    id: "preg-nsaid-warning",
+    profile: "pregnant",
+    ingredients: ["ibuprofen", "naproxen"],
+    severity: "CRITICAL",
+    title: "Pregnancy Warning: Avoid NSAID Painkillers",
+    plainExplanation:
+      "Using Ibuprofen or Naproxen during pregnancy (especially after 20 weeks) can harm the baby's kidneys and lower protective amniotic fluid.",
+    clinicalMechanism:
+      "Prostaglandin inhibition can cause fetal renal dysfunction, oligohydramnios, and premature closure of the ductus arteriosus in the 3rd trimester.",
+    actionStep:
+      "Stop and ask your OB, midwife, or pharmacist about safer pregnancy pain options (such as Acetaminophen when advised).",
+    fdaCitation:
+      "FDA Drug Safety Communication (Oct 2020): Avoid NSAIDs at 20 weeks or later in pregnancy.",
+  },
+  {
+    id: "preg-warfarin-teratogenic",
+    profile: "pregnant",
+    ingredients: ["warfarin"],
+    severity: "CRITICAL",
+    title: "Pregnancy Warning: High Fetal Risk With Warfarin",
+    plainExplanation:
+      "Warfarin crosses the placenta and can cause serious birth defects or bleeding complications during pregnancy.",
+    clinicalMechanism:
+      "Vitamin K antagonism impairs fetal bone/cartilage synthesis and carries high embryopathy and fetal hemorrhage risk.",
+    actionStep:
+      "Do NOT stop abruptly on your own. Call your doctor or OB urgently to discuss pregnancy-safe anticoagulation.",
+    fdaCitation:
+      "OpenFDA Warfarin Boxed Warning: Contraindicated in pregnancy except in women with mechanical heart valves at high thromboembolic risk.",
+  },
+  {
+    id: "preg-ace-arb-fetal",
+    profile: "pregnant",
+    ingredients: ["lisinopril", "losartan"],
+    severity: "CRITICAL",
+    title: "Pregnancy Warning: Blood Pressure Med Can Harm Baby",
+    plainExplanation:
+      "Lisinopril and Losartan can cause serious kidney injury or harm to an unborn baby during pregnancy.",
+    clinicalMechanism:
+      "Renin-angiotensin system blockade impairs fetal renal perfusion, causing oligohydramnios, skull hypoplasia, and fetal demise.",
+    actionStep:
+      "Contact your doctor promptly to switch to a pregnancy-safe blood pressure medicine.",
+    fdaCitation:
+      "OpenFDA Lisinopril/Losartan Boxed Warning: Discontinue immediately when pregnancy is detected.",
+  },
+  {
+    id: "preg-methotrexate-contra",
+    profile: "pregnant",
+    ingredients: ["methotrexate"],
+    severity: "CRITICAL",
+    title: "Pregnancy Danger: Methotrexate Strictly Unsafe",
+    plainExplanation:
+      "Methotrexate can cause severe birth defects or pregnancy loss and must not be used during pregnancy.",
+    clinicalMechanism:
+      "Folate antagonism disrupts fetal DNA synthesis and organogenesis.",
+    actionStep:
+      "Contact your prescribing specialist immediately for urgent review.",
+    fdaCitation:
+      "OpenFDA Methotrexate Boxed Warning: Embryo-fetal toxicity; contraindicated in pregnancy for non-oncologic use.",
+  },
+  {
+    id: "preg-statin-stop",
+    profile: "pregnant",
+    ingredients: ["atorvastatin", "simvastatin"],
+    severity: "CAUTION",
+    title: "Pregnancy Check: Review Cholesterol Statin",
+    plainExplanation:
+      "Cholesterol statins are typically paused during pregnancy unless a specialist advises continuing for very high risk.",
+    clinicalMechanism:
+      "Cholesterol synthesis is required for normal fetal development; routine statin therapy is usually discontinued when pregnancy is confirmed.",
+    actionStep:
+      "Ask your doctor or OB whether to pause this statin during pregnancy.",
+    fdaCitation:
+      "FDA Statin Pregnancy Update (2021): Discontinue statins in most pregnant patients upon pregnancy recognition.",
+  },
+  {
+    id: "preg-cipro-avoid",
+    profile: "pregnant",
+    ingredients: ["ciprofloxacin"],
+    severity: "CAUTION",
+    title: "Pregnancy Check: Confirm Safer Antibiotic Option",
+    plainExplanation:
+      "Doctors usually prefer safer first-line antibiotics during pregnancy unless no alternative works.",
+    clinicalMechanism:
+      "Fluoroquinolones carry precautionary fetal cartilage toxicity signals in animal studies.",
+    actionStep:
+      "Ask your clinician or pharmacist if a pregnancy-preferred antibiotic is available.",
+    fdaCitation:
+      "CDC/OpenFDA Ciprofloxacin Label: Reserve for infections without safer alternatives in pregnancy.",
+  },
+  {
+    id: "child-aspirin-reye",
+    profile: "child",
+    ingredients: ["aspirin"],
+    severity: "CRITICAL",
+    title: "Child Warning: Reye's Syndrome Risk (No Aspirin)",
+    plainExplanation:
+      "Never give Aspirin (or Excedrin) to children or teens with fever or flu symptoms. It can trigger rare but life-threatening brain and liver swelling.",
+    clinicalMechanism:
+      "Salicylate exposure during viral illness (influenza, varicella) is strongly linked to hepatic mitochondrial injury in Reye's syndrome.",
+    actionStep:
+      "Avoid Aspirin completely in children and ask a pediatrician about weight-based dosing.",
+    fdaCitation:
+      "FDA/CDC Pediatric Warning: Do not give aspirin to children or teenagers with viral illness due to Reye's syndrome risk.",
+  },
+  {
+    id: "child-opioid-breathing",
+    profile: "child",
+    ingredients: ["oxycodone", "hydrocodone", "tramadol"],
+    severity: "CRITICAL",
+    title: "Child Warning: Severe Breathing Risk (Opioid)",
+    plainExplanation:
+      "Strong opioid pain medicines (especially Tramadol) can cause dangerous slowed breathing in children and adolescents.",
+    clinicalMechanism:
+      "Heightened pediatric sensitivity and CYP2D6 ultra-rapid metabolism risks fatal respiratory depression.",
+    actionStep:
+      "Do not give unless specifically prescribed and weight-dosed by a pediatric specialist.",
+    fdaCitation:
+      "FDA Boxed Warning (2017): Tramadol contraindicated in children under 12 years.",
+  },
+  {
+    id: "child-otc-cold-cough",
+    profile: "child",
+    ingredients: ["dextromethorphan", "doxylamine", "diphenhydramine"],
+    severity: "CAUTION",
+    title: "Child Check: Avoid Multi-Symptom Cold Syrups",
+    plainExplanation:
+      "Multi-symptom cough and cold syrups can cause accidental overdose or heavy drowsiness in young children.",
+    clinicalMechanism:
+      "Multiple active ingredients increase dosing errors; antihistamines/antitussives lack benefit and pose sedation risks in young children.",
+    actionStep:
+      "Check the child's exact age and weight with a pharmacist before giving any cold medicine.",
+    fdaCitation:
+      "FDA & American Academy of Pediatrics: Do not give OTC cough and cold medicines to children under 4 to 6 years.",
+  },
+];
 
 interface DeterministicRule {
   id: string;
@@ -275,7 +429,10 @@ export const DETERMINISTIC_RULES: DeterministicRule[] = [
   },
 ];
 
-export function runDeterministicSafetyFloor(drugs: NormalizedDrug[]): {
+export function runDeterministicSafetyFloor(
+  drugs: NormalizedDrug[],
+  patientProfile: PatientProfile = "adult"
+): {
   overallSeverity: Severity;
   alerts: SafetyAlert[];
 } {
@@ -406,6 +563,40 @@ export function runDeterministicSafetyFloor(drugs: NormalizedDrug[]): {
             });
           }
         }
+      }
+    }
+  }
+
+  // 4. Profile-Specific Safety Floor (Track 04: Pregnancy & Pediatric Safety)
+  if (patientProfile !== "adult") {
+    for (const drug of drugs) {
+      for (const rule of PROFILE_SAFETY_RULES) {
+        if (rule.profile !== patientProfile) continue;
+        const hit = drug.activeIngredients.find((ing) => rule.ingredients.includes(ing));
+        if (!hit) continue;
+
+        const key = `profile-${rule.id}-${drug.id}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+
+        overallSeverity = escalateSeverity(overallSeverity, rule.severity);
+        alerts.push({
+          id: key,
+          severity: rule.severity,
+          type: patientProfile === "pregnant" ? "PREGNANCY_SAFETY" : "PEDIATRIC_SAFETY",
+          drugIds: [drug.id, drug.id],
+          drugNames: [
+            drug.normalizedName,
+            patientProfile === "pregnant" ? "Pregnancy" : "Child Safety",
+          ],
+          sharedOrConflictingIngredients: [hit],
+          title: rule.title,
+          plainExplanation: rule.plainExplanation,
+          clinicalMechanism: rule.clinicalMechanism,
+          actionStep: rule.actionStep,
+          fdaCitation: rule.fdaCitation,
+          source: "DETERMINISTIC_SAFETY_FLOOR",
+        });
       }
     }
   }
@@ -569,7 +760,15 @@ export function generatePharmacistQuestions(
   const questions: string[] = [];
 
   for (const alert of alerts.slice(0, 3)) {
-    if (alert.type === "DUPLICATE_INGREDIENT") {
+    if (alert.type === "PREGNANCY_SAFETY") {
+      questions.push(
+        `I am pregnant. Is ${alert.drugNames[0]} safe right now, or what safer pregnancy option should I use instead?`
+      );
+    } else if (alert.type === "PEDIATRIC_SAFETY") {
+      questions.push(
+        `Is ${alert.drugNames[0]} safe for my child's exact age and weight, and what safer option do you recommend?`
+      );
+    } else if (alert.type === "DUPLICATE_INGREDIENT") {
       questions.push(
         `Both ${alert.drugNames[0]} and ${alert.drugNames[1]} contain ${alert.sharedOrConflictingIngredients.join(", ")}. Which one should I stop so I do not accidentally overdose?`
       );

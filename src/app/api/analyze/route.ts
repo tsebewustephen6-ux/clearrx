@@ -5,7 +5,7 @@ import {
   generatePharmacistQuestions,
   runDeterministicSafetyFloor,
 } from "@/lib/safety-engine";
-import { AnalysisResult, MedicationInput, PipelineStep } from "@/lib/types";
+import { AnalysisResult, MedicationInput, PatientProfile, PipelineStep } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,6 +13,9 @@ export async function POST(req: NextRequest) {
     const medications: MedicationInput[] = Array.isArray(body?.medications)
       ? body.medications
       : [];
+    const rawProfile = body?.patientProfile;
+    const patientProfile: PatientProfile =
+      rawProfile === "pregnant" || rawProfile === "child" ? rawProfile : "adult";
 
     if (medications.length === 0) {
       return NextResponse.json(
@@ -64,9 +67,9 @@ export async function POST(req: NextRequest) {
       durationMs: Math.max(15, Math.round(apiDuration * 0.55)),
     });
 
-    // Stage 3: Deterministic Escalate-Only Safety Floor
+    // Stage 3: Deterministic Escalate-Only Safety Floor (includes Pregnancy & Pediatric rules)
     const t1 = Date.now();
-    const { overallSeverity, alerts } = runDeterministicSafetyFloor(normalizedDrugs);
+    const { overallSeverity, alerts } = runDeterministicSafetyFloor(normalizedDrugs, patientProfile);
     pipeline.push({
       step: "3. Deterministic Safety Floor & Duplicate-Ingredient Engine",
       status: "done",
@@ -102,6 +105,7 @@ export async function POST(req: NextRequest) {
 
     const result: AnalysisResult = {
       overallSeverity,
+      patientProfile,
       drugs: sanitizedDrugs,
       alerts,
       schedule,

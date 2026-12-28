@@ -71,8 +71,17 @@ export function OtcSafetyGraph({
     }
   }
 
+  // Split pair alerts vs single-drug profile alerts (Pregnancy / Child) so we never draw broken self-loops
   const pairAlerts = new Map<string, SafetyAlert[]>();
+  const profileAlertByDrug = new Map<string, SafetyAlert>();
   for (const alert of alerts) {
+    if (alert.drugIds[0] === alert.drugIds[1]) {
+      const existing = profileAlertByDrug.get(alert.drugIds[0]);
+      if (!existing || alert.severity === "CRITICAL") {
+        profileAlertByDrug.set(alert.drugIds[0], alert);
+      }
+      continue;
+    }
     const pairKey = [...alert.drugIds].sort().join("::");
     const list = pairAlerts.get(pairKey) ?? [];
     list.push(alert);
@@ -328,8 +337,15 @@ export function OtcSafetyGraph({
                 ? drug.normalizedName.slice(0, 14) + "…"
                 : drug.normalizedName;
 
+            const profileAlert = profileAlertByDrug.get(drug.id);
             return (
-              <g key={drug.id} transform={`translate(${pos.x}, ${pos.y})`} filter="url(#node-shadow)">
+              <g
+                key={drug.id}
+                transform={`translate(${pos.x}, ${pos.y})`}
+                filter="url(#node-shadow)"
+                onClick={profileAlert ? () => onSelectAlert(profileAlert.id) : undefined}
+                className={profileAlert ? "cursor-pointer" : undefined}
+              >
                 <rect
                   x={-88}
                   y={-30}
@@ -340,6 +356,29 @@ export function OtcSafetyGraph({
                   stroke={borderColor}
                   strokeWidth={isCrit ? 1.8 : 1.2}
                 />
+                {profileAlert && (
+                  <g transform="translate(0, -32)">
+                    <rect
+                      x={-48}
+                      y={-10}
+                      width={96}
+                      height={18}
+                      rx={9}
+                      fill={profileAlert.severity === "CRITICAL" ? "#DC2626" : "#D97706"}
+                    />
+                    <text
+                      x={0}
+                      y={2.5}
+                      textAnchor="middle"
+                      fill="#FFFFFF"
+                      fontSize="8.5"
+                      fontWeight="700"
+                      letterSpacing="0.03em"
+                    >
+                      {profileAlert.type === "PREGNANCY_SAFETY" ? "PREGNANCY RISK" : "CHILD RISK"}
+                    </text>
+                  </g>
+                )}
 
                 {/* Tactile Mini Pill / Capsule / Liquid Bottle Vector Icon */}
                 <g transform="translate(-76, -11)">

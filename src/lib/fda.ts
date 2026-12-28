@@ -1,4 +1,4 @@
-import { MedicationInput, NormalizedDrug } from "./types";
+import { FoodNutrientNote, MedicationInput, NormalizedDrug } from "./types";
 
 interface KnownDrugEntry {
   canonicalName: string;
@@ -6,6 +6,7 @@ interface KnownDrugEntry {
   drugClass: string;
   defaultDose: string;
   defaultFrequency: string;
+  foodNutrientNote?: FoodNutrientNote;
   fdaFallbackWarning?: string;
   fdaFallbackInteraction?: string;
 }
@@ -22,6 +23,11 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     drugClass: "Anticoagulant (Blood Thinner)",
     defaultDose: "5 mg",
     defaultFrequency: "Once daily in the evening",
+    foodNutrientNote: {
+      badge: "Vitamin K steady",
+      tip: "Eat a consistent amount of leafy greens (spinach, kale) each week. Sudden spikes can weaken Warfarin.",
+      tone: "amber",
+    },
     fdaFallbackWarning:
       "FDA Boxed Warning: Warfarin sodium can cause major or fatal bleeding. Perform regular INR monitoring.",
     fdaFallbackInteraction:
@@ -42,6 +48,11 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     drugClass: "NSAID Pain Reliever",
     defaultDose: "400 mg",
     defaultFrequency: "As needed (PRN) with food",
+    foodNutrientNote: {
+      badge: "Take with food",
+      tip: "Take with a meal or milk to help protect your stomach lining.",
+      tone: "teal",
+    },
     fdaFallbackWarning:
       "FDA Boxed Warning: NSAIDs cause increased risk of serious cardiovascular thrombotic events and serious GI bleeding/ulceration.",
   },
@@ -174,6 +185,11 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     drugClass: "Antidiabetic (Biguanide)",
     defaultDose: "500 mg",
     defaultFrequency: "Twice daily (BID) with meals",
+    foodNutrientNote: {
+      badge: "With meal · Check B12",
+      tip: "Take with food to reduce stomach upset. Long-term use can lower Vitamin B12 levels.",
+      tone: "amber",
+    },
     fdaFallbackWarning:
       "FDA Boxed Warning: Lactic acidosis is a rare but serious complication; take with meals to reduce stomach upset.",
   },
@@ -190,6 +206,11 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     drugClass: "Statin (Cholesterol)",
     defaultDose: "40 mg",
     defaultFrequency: "Once daily at bedtime",
+    foodNutrientNote: {
+      badge: "Avoid grapefruit",
+      tip: "Grapefruit juice raises Simvastatin blood levels and increases muscle-injury risk.",
+      tone: "red",
+    },
     fdaFallbackInteraction:
       "Strong CYP3A4 inhibitors (clarithromycin, erythromycin) are contraindicated due to severe rhabdomyolysis risk.",
   },
@@ -263,6 +284,11 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     drugClass: "Thyroid Hormone",
     defaultDose: "50 mcg",
     defaultFrequency: "Once daily on an empty stomach (30-60 min before breakfast)",
+    foodNutrientNote: {
+      badge: "Skip milk / iron 4 hrs",
+      tip: "Dairy, calcium, iron, and coffee block absorption. Keep 4 hours apart.",
+      tone: "amber",
+    },
     fdaFallbackInteraction:
       "Calcium carbonate, iron supplements, and antacids bind levothyroxine in the gut and block absorption. Separate by at least 4 hours.",
   },
@@ -286,6 +312,11 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     drugClass: "Iron Supplement",
     defaultDose: "325 mg",
     defaultFrequency: "Once daily at midday",
+    foodNutrientNote: {
+      badge: "Vitamin C helps · Skip milk",
+      tip: "Orange juice / Vitamin C boosts iron absorption. Milk and antacids block it.",
+      tone: "teal",
+    },
   },
   ciprofloxacin: {
     canonicalName: "Ciprofloxacin",
@@ -293,6 +324,11 @@ export const KNOWN_DRUG_MAP: Record<string, KnownDrugEntry> = {
     drugClass: "Fluoroquinolone Antibiotic",
     defaultDose: "500 mg",
     defaultFrequency: "Twice daily (BID)",
+    foodNutrientNote: {
+      badge: "Avoid milk / yogurt 2 hrs",
+      tip: "Calcium-rich dairy products sharply reduce how much antibiotic enters your blood.",
+      tone: "amber",
+    },
     fdaFallbackInteraction:
       "Antacids containing calcium, magnesium, or aluminum and iron supplements dramatically reduce ciprofloxacin absorption.",
   },
@@ -565,6 +601,7 @@ export async function normalizeAndEnrichDrug(
     frequency,
     plainFrequency: decodeMedicalShorthand(frequency),
     isOtc: Boolean(input.isOtc),
+    foodNutrientNote: known?.foodNutrientNote,
     fdaWarnings: fdaData,
   };
 }

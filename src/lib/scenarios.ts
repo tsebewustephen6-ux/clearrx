@@ -7,6 +7,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
     subtitle: "Elderly patient on Warfarin. Test adding OTC Ibuprofen or Aspirin.",
     badge: "CRITICAL DEMO",
     badgeTone: "critical",
+    patientProfile: "adult",
     patientContext:
       "68-year-old discharged on daily Warfarin (blood thinner) and Lisinopril. Caregiver checks if grabbing OTC Ibuprofen at the pharmacy for knee pain is safe.",
     medications: [
@@ -40,6 +41,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
     subtitle: "Post-surgery Percocet + OTC NyQuil / Tylenol liver overdose trap",
     badge: "LIVER OVERDOSE",
     badgeTone: "critical",
+    patientProfile: "adult",
     patientContext:
       "Post-dental-surgery patient prescribed Percocet (contains hidden Acetaminophen 325mg) who takes OTC NyQuil at night for a cold without realizing both contain Acetaminophen + sedatives.",
     medications: [
@@ -66,6 +68,7 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
     subtitle: "Levothyroxine + Metformin + Atorvastatin + Calcium spacing",
     badge: "AUTO-SCHEDULED",
     badgeTone: "caution",
+    patientProfile: "adult",
     patientContext:
       "Patient managing thyroid, diabetes, and cholesterol prescriptions plus daily Calcium. ClearRx catches the absorption conflict and auto-spaces Calcium 4+ hours away from Levothyroxine.",
     medications: [
@@ -99,6 +102,40 @@ export const PATIENT_SCENARIOS: PatientScenario[] = [
       },
     ],
     suggestedOtcToTest: ["Ibuprofen", "Tums", "Iron", "Aspirin"],
+  },
+  {
+    id: "prenatal-safety",
+    label: "Pregnancy + Painkiller Check",
+    subtitle: "Expecting mom on prenatal Iron & Levothyroxine asking about OTC Ibuprofen.",
+    badge: "PREGNANCY SAFETY",
+    badgeTone: "critical",
+    patientProfile: "pregnant",
+    patientContext:
+      "6-month-pregnant patient taking prenatal Iron and Levothyroxine. Checks if OTC Ibuprofen is safe and how to space Iron from milk.",
+    medications: [
+      {
+        id: "rx-levothyroxine-p",
+        rawName: "Levothyroxine",
+        dose: "50 mcg",
+        frequency: "Once daily on an empty stomach",
+        isOtc: false,
+      },
+      {
+        id: "otc-iron-p",
+        rawName: "Iron",
+        dose: "325 mg",
+        frequency: "Once daily at midday",
+        isOtc: true,
+      },
+      {
+        id: "otc-ibuprofen-p",
+        rawName: "Ibuprofen",
+        dose: "400 mg",
+        frequency: "As needed (PRN) with food",
+        isOtc: true,
+      },
+    ],
+    suggestedOtcToTest: ["Tylenol", "Tums", "Aspirin"],
   },
 ];
 

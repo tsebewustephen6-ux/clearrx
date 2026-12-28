@@ -2,6 +2,16 @@ export type Severity = "SAFE" | "CAUTION" | "CRITICAL";
 
 export type TimeSlot = "morning" | "midday" | "evening" | "bedtime";
 
+export type PatientProfile = "adult" | "pregnant" | "child";
+
+export type ScheduleLang = "en" | "es" | "fr" | "tw";
+
+export interface FoodNutrientNote {
+  badge: string;
+  tip: string;
+  tone: "teal" | "amber" | "red";
+}
+
 export interface MedicationInput {
   id: string;
   rawName: string;
@@ -21,6 +31,7 @@ export interface NormalizedDrug {
   frequency: string;
   plainFrequency: string;
   isOtc: boolean;
+  foodNutrientNote?: FoodNutrientNote;
   fdaWarnings: {
     boxedWarning?: string;
     interactionsSnippet?: string;
@@ -35,7 +46,12 @@ export interface NormalizedDrug {
 export interface SafetyAlert {
   id: string;
   severity: Exclude<Severity, "SAFE">;
-  type: "INTERACTION" | "DUPLICATE_INGREDIENT" | "TIMING_CONFLICT";
+  type:
+    | "INTERACTION"
+    | "DUPLICATE_INGREDIENT"
+    | "TIMING_CONFLICT"
+    | "PREGNANCY_SAFETY"
+    | "PEDIATRIC_SAFETY";
   drugIds: [string, string];
   drugNames: [string, string];
   sharedOrConflictingIngredients: string[];
@@ -68,6 +84,7 @@ export interface PipelineStep {
 
 export interface AnalysisResult {
   overallSeverity: Severity;
+  patientProfile: PatientProfile;
   drugs: NormalizedDrug[];
   alerts: SafetyAlert[];
   schedule: ScheduleItem[];
@@ -82,6 +99,7 @@ export interface PatientScenario {
   subtitle: string;
   badge: string;
   badgeTone: "critical" | "caution" | "safe";
+  patientProfile: PatientProfile;
   patientContext: string;
   medications: MedicationInput[];
   suggestedOtcToTest: string[];

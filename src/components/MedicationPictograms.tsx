@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Activity,
+  Baby,
   Brain,
   Clock,
   Droplets,
@@ -159,6 +160,12 @@ export function getRiskMeta(title: string, type: string): {
   shortTag: string;
   Icon: React.ComponentType<{ className?: string }>;
 } {
+  if (type === "PREGNANCY_SAFETY") {
+    return { shortTag: "Pregnancy risk", Icon: Baby };
+  }
+  if (type === "PEDIATRIC_SAFETY") {
+    return { shortTag: "Child risk", Icon: Baby };
+  }
   const t = title.toLowerCase();
   if (type === "DUPLICATE_INGREDIENT" || t.includes("liver") || t.includes("acetaminophen")) {
     return { shortTag: "Liver risk", Icon: AlertOctagon };

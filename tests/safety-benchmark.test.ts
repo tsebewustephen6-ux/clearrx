@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeAndEnrichDrug } from "../src/lib/fda";
+import { parseMessyClinicalNote } from "../src/lib/note-parser";
 import {
   build24HourSchedule,
   escalateSeverity,
@@ -139,6 +140,135 @@ describe("ClearRx 50-Case Clinical Safety Floor Benchmark", () => {
     expect(overallSeverity).toBe("CAUTION");
     expect(alerts[0]?.source).toBe("OPENFDA_LABEL");
     expect(alerts[0]?.fdaCitation).toContain("carbamazepine");
+  });
+
+  // --- TRACK 04: PREGNANCY & PEDIATRIC SAFETY BENCHMARK ---
+  it("Pregnancy: flags Ibuprofen as CRITICAL (FDA 20+ wk fetal kidney warning)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "p1", rawName: "Ibuprofen" }, { liveApi: false }),
+    ]);
+    const { overallSeverity, alerts } = runDeterministicSafetyFloor(drugs, "pregnant");
+    expect(overallSeverity).toBe("CRITICAL");
+    expect(alerts.some((a) => a.type === "PREGNANCY_SAFETY")).toBe(true);
+  });
+
+  it("Pregnancy: flags Warfarin as CRITICAL (teratogenic risk)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "p2", rawName: "Warfarin" }, { liveApi: false }),
+    ]);
+    const { overallSeverity, alerts } = runDeterministicSafetyFloor(drugs, "pregnant");
+    expect(overallSeverity).toBe("CRITICAL");
+    expect(alerts[0]?.title).toContain("Pregnancy Warning");
+  });
+
+  it("Pregnancy: flags Lisinopril as CRITICAL (fetal kidney injury)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "p3", rawName: "Lisinopril" }, { liveApi: false }),
+    ]);
+    const { overallSeverity, alerts } = runDeterministicSafetyFloor(drugs, "pregnant");
+    expect(overallSeverity).toBe("CRITICAL");
+    expect(alerts[0]?.type).toBe("PREGNANCY_SAFETY");
+  });
+
+  it("Pregnancy: flags Methotrexate as CRITICAL (embryo-fetal toxicity)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "p4", rawName: "Methotrexate" }, { liveApi: false }),
+    ]);
+    const { overallSeverity } = runDeterministicSafetyFloor(drugs, "pregnant");
+    expect(overallSeverity).toBe("CRITICAL");
+  });
+
+  it("Pregnancy: keeps prenatal Iron + Tylenol SAFE (no false pregnancy alarms)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "p5", rawName: "Iron" }, { liveApi: false }),
+      normalizeAndEnrichDrug({ id: "p6", rawName: "Tylenol" }, { liveApi: false }),
+    ]);
+    const { overallSeverity } = runDeterministicSafetyFloor(drugs, "pregnant");
+    expect(overallSeverity).toBe("SAFE");
+  });
+
+  it("Pregnancy: flags Simvastatin as CAUTION (review statin)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "p7", rawName: "Simvastatin" }, { liveApi: false }),
+    ]);
+    const { overallSeverity } = runDeterministicSafetyFloor(drugs, "pregnant");
+    expect(overallSeverity).toBe("CAUTION");
+  });
+
+  it("Child: flags Aspirin as CRITICAL (Reye's Syndrome warning)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "c1", rawName: "Aspirin" }, { liveApi: false }),
+    ]);
+    const { overallSeverity, alerts } = runDeterministicSafetyFloor(drugs, "child");
+    expect(overallSeverity).toBe("CRITICAL");
+    expect(alerts[0]?.title).toContain("Reye");
+  });
+
+  it("Child: flags Excedrin (contains Aspirin) as CRITICAL", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "c2", rawName: "Excedrin" }, { liveApi: false }),
+    ]);
+    const { overallSeverity } = runDeterministicSafetyFloor(drugs, "child");
+    expect(overallSeverity).toBe("CRITICAL");
+  });
+
+  it("Child: flags Tramadol as CRITICAL (pediatric breathing depression)", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "c3", rawName: "Tramadol" }, { liveApi: false }),
+    ]);
+    const { overallSeverity } = runDeterministicSafetyFloor(drugs, "child");
+    expect(overallSeverity).toBe("CRITICAL");
+  });
+
+  it("Child: flags NyQuil multi-symptom cold syrup as CAUTION", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "c4", rawName: "NyQuil" }, { liveApi: false }),
+    ]);
+    const { overallSeverity } = runDeterministicSafetyFloor(drugs, "child");
+    expect(overallSeverity).toBe("CAUTION");
+  });
+
+  it("Child: keeps Amoxicillin + Tylenol SAFE", async () => {
+    const drugs = await Promise.all([
+      normalizeAndEnrichDrug({ id: "c5", rawName: "Amoxicillin" }, { liveApi: false }),
+      normalizeAndEnrichDrug({ id: "c6", rawName: "Tylenol" }, { liveApi: false }),
+    ]);
+    const { overallSeverity } = runDeterministicSafetyFloor(drugs, "child");
+    expect(overallSeverity).toBe("SAFE");
+  });
+
+  // --- DETERMINISTIC NOTE PARSER TESTS ---
+  it("Note Parser: auto-detects pregnant profile & extracts Iron, Levothyroxine, Ibuprofen", () => {
+    const parsed = parseMessyClinicalNote(
+      "6 months pregnant taking prenatal iron and levothyroxine 50mcg, asks if ibuprofen is safe?"
+    );
+    expect(parsed.detectedProfile).toBe("pregnant");
+    const names = parsed.medications.map((m) => m.rawName.toLowerCase());
+    expect(names).toContain("iron");
+    expect(names).toContain("levothyroxine");
+    expect(names).toContain("ibuprofen");
+  });
+
+  it("Note Parser: auto-detects child profile & extracts Tylenol, Aspirin, NyQuil", () => {
+    const parsed = parseMessyClinicalNote(
+      "7 year old child with fever, gave tylenol and asking about aspirin or nyquil"
+    );
+    expect(parsed.detectedProfile).toBe("child");
+    const names = parsed.medications.map((m) => m.rawName.toLowerCase());
+    expect(names).toContain("tylenol");
+    expect(names).toContain("aspirin");
+    expect(names).toContain("nyquil");
+  });
+
+  it("Food/Nutrient notes populate cleanly on key medicines", async () => {
+    const [warfarin, iron, metformin] = await Promise.all([
+      normalizeAndEnrichDrug({ id: "f1", rawName: "Warfarin" }, { liveApi: false }),
+      normalizeAndEnrichDrug({ id: "f2", rawName: "Iron" }, { liveApi: false }),
+      normalizeAndEnrichDrug({ id: "f3", rawName: "Metformin" }, { liveApi: false }),
+    ]);
+    expect(warfarin.foodNutrientNote?.badge).toContain("Vitamin K");
+    expect(iron.foodNutrientNote?.badge).toContain("Vitamin C");
+    expect(metformin.foodNutrientNote?.badge).toContain("B12");
   });
 
   for (const tc of BENCHMARK_CASES) {

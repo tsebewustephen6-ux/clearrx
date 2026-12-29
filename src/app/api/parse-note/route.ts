@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseMessyClinicalNote } from "@/lib/note-parser";
+import { parseMessyClinicalNoteWithNih } from "@/lib/note-parser";
 
 export async function POST(req: NextRequest) {
   try {
@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
     if (!note.trim()) {
       return NextResponse.json({ error: "Please paste a clinic or family note." }, { status: 400 });
     }
-    const parsed = parseMessyClinicalNote(note);
+    const parsed = await parseMessyClinicalNoteWithNih(note);
     return NextResponse.json(parsed);
   } catch {
     return NextResponse.json({ error: "Could not parse note." }, { status: 500 });

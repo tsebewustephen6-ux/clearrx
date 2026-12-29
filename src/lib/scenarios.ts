@@ -181,7 +181,7 @@ export const FEASIBILITY_OBSTACLES = [
     obstacle: "AI Hallucination & Safety Liability",
     risk: "Generic LLMs can falsely label dangerous drug combinations as safe or miss hidden duplicate active ingredients.",
     solution:
-      "Escalate-Only Deterministic Safety Floor: drug safety is never left to an LLM. ClearRx normalizes active ingredients via NIH RxNorm, pulls live OpenFDA labels, and enforces hard-coded FDA-cited rules verified at 100% critical recall across 68 automated clinical test cases.",
+      "Escalate-Only Deterministic Safety Floor: drug safety is never left to an LLM. ClearRx normalizes active ingredients via NIH RxNorm, pulls live OpenFDA labels, and enforces hard-coded FDA-cited rules verified at 100% critical recall across 72 automated clinical test cases.",
   },
   {
     obstacle: "Patient Health Privacy (PHI)",

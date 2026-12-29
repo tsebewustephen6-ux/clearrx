@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildMedicationIcs } from "../src/lib/calendar-export";
 import { normalizeAndEnrichDrug } from "../src/lib/fda";
-import { parseMessyClinicalNote } from "../src/lib/note-parser";
+import {
+  parseMessyClinicalNote,
+  parseMessyClinicalNoteWithNih,
+} from "../src/lib/note-parser";
 import {
   build24HourSchedule,
   escalateSeverity,
@@ -259,6 +262,83 @@ describe("ClearRx 50-Case Clinical Safety Floor Benchmark", () => {
     expect(names).toContain("tylenol");
     expect(names).toContain("aspirin");
     expect(names).toContain("nyquil");
+  });
+
+  it("Dynamic Note Parser: discovers non-curated drugs via NIH RxTerms & extracts doses", async () => {
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input).toLowerCase();
+      if (url.includes("azithromycin")) {
+        return new Response(
+          JSON.stringify([1, ["AZITHROMYCIN (Oral Pill)"], { STRENGTHS_AND_FORMS: [["250 mg Tab"]] }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("furosemide")) {
+        return new Response(
+          JSON.stringify([1, ["FUROSEMIDE (Oral Pill)"], { STRENGTHS_AND_FORMS: [["40 mg Tab"]] }]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([0, [], {}]), { status: 200 });
+    };
+
+    const parsed = await parseMessyClinicalNoteWithNih(
+      "Patient takes Azithromycin 250 mg daily and Furosemide 40 mg in the morning with Warfarin 5 mg",
+      { fetchImpl: mockFetch }
+    );
+    const names = parsed.medications.map((m) => m.rawName.toLowerCase());
+    expect(names).toContain("warfarin");
+    expect(names).toContain("azithromycin");
+    expect(names).toContain("furosemide");
+    expect(parsed.discoveredLiveCount).toBe(2);
+    expect(parsed.medications.find((m) => m.rawName.toLowerCase() === "azithromycin")?.dose).toBe("250 mg");
+  });
+
+  it("Dynamic Note Parser: rejects boilerplate/stop words & loose substring matches", async () => {
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input).toLowerCase();
+      if (url.includes("randomword")) {
+        return new Response(
+          JSON.stringify([1, ["RANDOMWORDXZY (Oral Pill)"], { STRENGTHS_AND_FORMS: [["10 mg Tab"]] }]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([0, [], {}]), { status: 200 });
+    };
+
+    const parsed = await parseMessyClinicalNoteWithNih(
+      "Please store bottle in kitchen away from children. Randomword mentioned on label. Take Advil 200 mg.",
+      { fetchImpl: mockFetch }
+    );
+    const names = parsed.medications.map((m) => m.rawName.toLowerCase());
+    expect(names).toEqual(["advil"]);
+    expect(parsed.discoveredLiveCount).toBe(0);
+  });
+
+  it("Dynamic Note Parser: falls back gracefully when NIH RxTerms is unreachable", async () => {
+    const failingFetch: typeof fetch = async () => {
+      throw new Error("Network down");
+    };
+    const parsed = await parseMessyClinicalNoteWithNih(
+      "Take Tums and Benadryl with Prednisone 20 mg",
+      { fetchImpl: failingFetch }
+    );
+    const names = parsed.medications.map((m) => m.rawName.toLowerCase());
+    expect(names).toContain("tums");
+    expect(names).toContain("benadryl");
+    expect(parsed.discoveredLiveCount).toBe(0);
+  });
+
+  it("Dynamic Note Parser: extracts multi-brand OTCs missed by the old 24-word OCR list", async () => {
+    const parsed = await parseMessyClinicalNoteWithNih(
+      "RX label: Coumadin 5 mg, Excedrin, Motrin 400 mg, DayQuil",
+      { enableLiveLookup: false }
+    );
+    const names = parsed.medications.map((m) => m.rawName.toLowerCase());
+    expect(names).toContain("coumadin");
+    expect(names).toContain("excedrin");
+    expect(names).toContain("motrin");
+    expect(names).toContain("dayquil");
   });
 
   it("Food/Nutrient notes populate cleanly on key medicines", async () => {

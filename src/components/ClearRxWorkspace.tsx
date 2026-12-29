@@ -273,8 +273,10 @@ export function ClearRxWorkspace() {
         setShowNoteParser(false);
         setOcrStatus(
           `Found ${data.medications.length} medicine(s)${
-            data.detectedProfile ? ` for ${data.detectedProfile}` : ""
-          }. Opening your safety answer.`
+            data.discoveredLiveCount
+              ? ` (${data.discoveredLiveCount} verified live via NIH RxTerms)`
+              : ""
+          }${data.detectedProfile ? ` for ${data.detectedProfile}` : ""}. Opening your safety answer.`
         );
         goToStep(2);
       } else {
@@ -398,7 +400,7 @@ export function ClearRxWorkspace() {
     }
   };
 
-  // 100% On-Device Prescription Photo OCR via Tesseract.js WebAssembly
+  // 100% On-Device Prescription Photo OCR via Tesseract.js WebAssembly -> Dynamic /api/parse-note (NIH RxTerms)
   const handlePrescriptionUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -409,66 +411,64 @@ export function ClearRxWorkspace() {
         data: { text },
       } = await Tesseract.recognize(file, "eng");
 
-      const knownKeywords = [
-        "warfarin",
-        "ibuprofen",
-        "aspirin",
-        "percocet",
-        "tylenol",
-        "acetaminophen",
-        "paracetamol",
-        "nyquil",
-        "lisinopril",
-        "metformin",
-        "atorvastatin",
-        "simvastatin",
-        "levothyroxine",
-        "clopidogrel",
-        "omeprazole",
-        "sertraline",
-        "tramadol",
-        "naproxen",
-        "spironolactone",
-        "calcium",
-        "iron",
-        "ciprofloxacin",
-        "amoxicillin",
-        "apixaban",
-      ];
-      const lowerText = text.toLowerCase();
-      const matched = knownKeywords.filter((k) => lowerText.includes(k));
+      const cleanedText = text.replace(/\s+/g, " ").trim();
+      if (!cleanedText) {
+        setOcrStatus("Could not read clear text from that photo. Try a sharper shot or type the name above.");
+        return;
+      }
+
+      setOcrStatus("Matching medicine names live with NIH RxTerms...");
+      const res = await fetch("/api/parse-note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: cleanedText }),
+      });
+      if (!res.ok) throw new Error("Parse failed");
+
+      const data = await res.json();
+      const matched: MedicationInput[] = Array.isArray(data?.medications) ? data.medications : [];
 
       if (matched.length > 0) {
+        if (data.detectedProfile) setPatientProfile(data.detectedProfile);
+
+        // If user is still on a preloaded demo scenario, start fresh with their scanned bottle.
+        // If user already built a custom list, merge cleanly so Bottle #2 adds to Bottle #1!
+        const shouldMerge = activeScenarioId === "custom" && medications.length > 0;
+        const tagged = matched.map((m, i) => ({
+          ...m,
+          id: `ocr-${m.rawName.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}-${i}`,
+        }));
+
+        if (shouldMerge) {
+          setMedications((prev) => {
+            const existing = new Set(prev.map((d) => d.rawName.toLowerCase()));
+            const additions = tagged.filter((d) => !existing.has(d.rawName.toLowerCase()));
+            return [...prev, ...additions];
+          });
+        } else {
+          setMedications(tagged);
+        }
         setActiveScenarioId("custom");
-        setMedications(
-          matched.map((name, i) => ({
-            id: `ocr-${name}-${Date.now()}-${i}`,
-            rawName: name.charAt(0).toUpperCase() + name.slice(1),
-            isOtc: [
-              "ibuprofen",
-              "aspirin",
-              "tylenol",
-              "nyquil",
-              "naproxen",
-              "calcium",
-              "iron",
-            ].includes(name),
-          }))
-        );
+
+        const namesSummary = matched.map((m) => m.rawName).join(", ");
+        const liveNote = data.discoveredLiveCount
+          ? ` (${data.discoveredLiveCount} verified live via NIH RxTerms)`
+          : "";
         setOcrStatus(
-          `Detected ${matched.length} medicine(s): ${matched.join(", ")}. Opening your safety answer.`
+          `${shouldMerge ? "Added" : "Detected"} ${matched.length} medicine(s): ${namesSummary}${liveNote}. Opening your safety answer.`
         );
         goToStep(2);
       } else {
-        const snippet = text.replace(/\s+/g, " ").trim().slice(0, 90);
+        const snippet = cleanedText.slice(0, 90);
         setOcrStatus(
-          snippet
-            ? `Read "${snippet}...", no known medicine names matched yet. Type a name above to add it.`
-            : "Could not read clear text from that photo. Try a sharper shot or tap an example below."
+          `Read "${snippet}...", no recognized medicine names matched yet. Type a name above to add it.`
         );
       }
     } catch {
       setOcrStatus("Could not scan that photo. You can type medicine names directly above.");
+    } finally {
+      // Allow re-uploading the exact same photo file to re-trigger onChange
+      e.target.value = "";
     }
   };
 
@@ -1409,7 +1409,7 @@ export function ClearRxWorkspace() {
                   How ClearRx Works, Medical Sources & Clinical Testing
                 </div>
                 <div className="text-[12.5px] text-[#78716C] mt-0.5">
-                  Backed by WHO, CDC, NIH & OpenFDA · 68/68 safety cases verified
+                  Backed by WHO, CDC, NIH & OpenFDA · 72/72 safety cases verified
                 </div>
               </div>
             </div>
@@ -1460,7 +1460,7 @@ export function ClearRxWorkspace() {
                     </p>
                   </div>
                   <span className="whitespace-nowrap rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59]">
-                    68/68 Safety Cases Verified
+                    72/72 Safety Cases Verified
                   </span>
                 </div>
 

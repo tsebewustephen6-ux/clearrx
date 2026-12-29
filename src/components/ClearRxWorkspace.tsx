@@ -79,9 +79,9 @@ interface SpeechRecognitionLike {
 }
 
 const STEP_ITEMS: { id: GuideStep; short: string; label: string }[] = [
-  { id: 1, short: "Medicines", label: "Add Medicines" },
-  { id: 2, short: "Safety Check", label: "Safety Check" },
-  { id: 3, short: "Daily Card", label: "Daily Card" },
+  { id: 1, short: "Add", label: "Add Medicines" },
+  { id: 2, short: "Check", label: "Safety Check" },
+  { id: 3, short: "Card", label: "Daily Card" },
 ];
 
 export function ClearRxWorkspace() {
@@ -188,7 +188,9 @@ export function ClearRxWorkspace() {
   const goToStep = (next: GuideStep) => {
     setStep(next);
     if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      requestAnimationFrame(() => {
+        window.scrollTo(0, 0);
+      });
     }
   };
 
@@ -509,7 +511,7 @@ export function ClearRxWorkspace() {
         aria-label="ClearRx steps"
         className="bg-white/80 border-b border-[#E7E5E0] no-print"
       >
-        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2">
+        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-center sm:justify-start gap-1 sm:gap-2">
           {STEP_ITEMS.map((item, idx) => {
             const isActive = step === item.id;
             const isDone = item.id < step && medications.length > 0;
@@ -521,7 +523,7 @@ export function ClearRxWorkspace() {
                   type="button"
                   disabled={!canClick}
                   onClick={() => goToStep(item.id)}
-                  className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-[12px] sm:text-[13px] font-semibold transition-all whitespace-nowrap border ${
+                  className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-[12.5px] sm:text-[13px] font-semibold transition-all whitespace-nowrap border ${
                     isActive
                       ? "bg-[#0F766E] border-[#0F766E] text-white shadow-xs cursor-pointer"
                       : isDone
@@ -548,7 +550,7 @@ export function ClearRxWorkspace() {
                 {idx < STEP_ITEMS.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className="h-[1px] w-3 sm:w-6 bg-[#D6D3CD] shrink-0"
+                    className="h-[1px] w-2.5 sm:w-6 bg-[#D6D3CD] shrink-0"
                   />
                 )}
               </React.Fragment>
@@ -698,7 +700,7 @@ export function ClearRxWorkspace() {
                           setNewDrugName(e.target.value);
                           setShowSuggestions(true);
                         }}
-                        placeholder="Type a medicine (e.g., Warfarin, Tylenol, Iron)"
+                        placeholder="Search medicine (e.g., Warfarin)"
                         className="w-full min-h-[46px] rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-[14.5px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
                       />
                       {showSuggestions && suggestions.length > 0 && (
@@ -877,7 +879,7 @@ export function ClearRxWorkspace() {
                           <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
                           <span className="truncate">{sc.label}</span>
                         </div>
-                        <p className="text-[12px] text-[#78716C] truncate">{sc.subtitle}</p>
+                        <p className="text-[12px] text-[#78716C] leading-snug">{sc.subtitle}</p>
                       </div>
                       <ArrowRight className="h-4 w-4 shrink-0 text-[#A8A29E] group-hover:text-[#0F766E] transition-transform group-hover:translate-x-0.5" />
                     </button>

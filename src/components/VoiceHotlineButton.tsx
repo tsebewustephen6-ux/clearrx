@@ -113,12 +113,12 @@ export function VoiceHotlineButton({ variant = "header" }: { variant?: "header" 
   }
 
   return (
-    <div className="relative flex flex-col items-stretch sm:items-end w-full sm:w-auto">
+    <div className="relative inline-flex flex-col items-end shrink-0">
       <button
         type="button"
         onClick={handleToggleCall}
         title={`Free worldwide voice call, or dial ${CLEARRX_HOTLINE_DISPLAY} from any phone`}
-        className={`min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
+        className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 py-2 text-[12.5px] sm:text-[13px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
           callState === "active"
             ? "bg-[#DC2626] border-[#DC2626] text-white hover:bg-[#B91C1C]"
             : "bg-white border-[#0F766E] text-[#0F766E] hover:bg-[#F0FDFA]"
@@ -126,23 +126,24 @@ export function VoiceHotlineButton({ variant = "header" }: { variant?: "header" 
       >
         {callState === "connecting" ? (
           <>
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 animate-spin" />
             <span>Connecting...</span>
           </>
         ) : callState === "active" ? (
           <>
-            <PhoneOff className="h-4 w-4 shrink-0" />
+            <PhoneOff className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
             <span>End Call</span>
           </>
         ) : (
           <>
-            <Phone className="h-4 w-4 shrink-0" />
-            <span>Talk to ClearRx</span>
+            <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="sm:hidden">Call Voice</span>
+            <span className="hidden sm:inline">Talk to ClearRx</span>
           </>
         )}
       </button>
       {errorMsg && (
-        <span className="mt-1 text-[11px] font-medium text-[#991B1B] sm:max-w-[220px] sm:text-right">
+        <span className="mt-1 text-[11px] font-medium text-[#991B1B] max-w-[200px] text-right">
           {errorMsg}
         </span>
       )}

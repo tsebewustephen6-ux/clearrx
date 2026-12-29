@@ -5,6 +5,12 @@
   --font-display: var(--font-serif), Georgia, serif;
 }
 
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 .font-display {
   font-family: var(--font-serif), Georgia, serif;
 }

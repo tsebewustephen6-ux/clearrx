@@ -283,8 +283,8 @@ export function PatientPictogramView({
                 {t.guideSubtitle}
               </p>
               {/* 1-Tap Multilingual Switcher (English, Español, Français, हिन्दी) */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 no-print">
-                <Globe className="h-3.5 w-3.5 text-[#0F766E] mr-0.5" />
+              <div className="mt-3 flex flex-wrap items-center gap-2 no-print">
+                <Globe className="h-4 w-4 shrink-0 text-[#0F766E]" />
                 {(Object.keys(SCHEDULE_I18N) as ScheduleLang[]).map((code) => (
                   <button
                     key={code}
@@ -293,7 +293,7 @@ export function PatientPictogramView({
                       stopSpeech();
                       setLang(code);
                     }}
-                    className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold transition-colors cursor-pointer border ${
+                    className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer border whitespace-nowrap ${
                       lang === code
                         ? "bg-[#0F766E] border-[#0F766E] text-white"
                         : "bg-[#FAF9F6] border-[#E7E5E0] text-[#57534E] hover:border-[#0F766E]"
@@ -306,11 +306,11 @@ export function PatientPictogramView({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 no-print shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 no-print w-full md:w-auto shrink-0">
             <button
               type="button"
               onClick={handleSpeak}
-              className={`min-h-[54px] inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-[16px] font-semibold transition-all cursor-pointer shadow-sm ${
+              className={`col-span-2 sm:col-span-1 min-h-[52px] inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-[15.5px] font-semibold transition-all cursor-pointer shadow-sm whitespace-nowrap ${
                 isSpeaking
                   ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
                   : "bg-[#0F766E] text-white hover:bg-[#115E59]"
@@ -318,12 +318,12 @@ export function PatientPictogramView({
             >
               {isSpeaking ? (
                 <>
-                  <VolumeX className="h-5 w-5" />
+                  <VolumeX className="h-5 w-5 shrink-0" />
                   {t.stop}
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-5 w-5" />
+                  <Volume2 className="h-5 w-5 shrink-0" />
                   {t.listen}
                 </>
               )}
@@ -332,18 +332,18 @@ export function PatientPictogramView({
             <button
               type="button"
               onClick={() => downloadMedicationIcs(result.schedule)}
-              className="min-h-[54px] inline-flex items-center justify-center gap-2 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-5 py-3 text-[15px] font-semibold text-[#115E59] hover:bg-[#CCFBF1] transition-colors cursor-pointer"
+              className="min-h-[52px] inline-flex items-center justify-center gap-2 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-4 sm:px-5 py-3 text-[14px] sm:text-[15px] font-semibold text-[#115E59] hover:bg-[#CCFBF1] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <BellPlus className="h-5 w-5" />
+              <BellPlus className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
               {t.alarms}
             </button>
 
             <button
               type="button"
               onClick={() => window.print()}
-              className="min-h-[54px] inline-flex items-center justify-center gap-2 rounded-full bg-white border-2 border-[#1C1917] px-5 py-3 text-[15px] font-semibold text-[#1C1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer"
+              className="min-h-[52px] inline-flex items-center justify-center gap-2 rounded-full bg-white border-2 border-[#1C1917] px-4 sm:px-5 py-3 text-[14px] sm:text-[15px] font-semibold text-[#1C1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Printer className="h-5 w-5" />
+              <Printer className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
               {t.print}
             </button>
           </div>
@@ -394,7 +394,7 @@ export function PatientPictogramView({
                   key={alert.id}
                   className="rounded-2xl bg-white border border-[#FECACA] p-4 space-y-3"
                 >
-                  {/* Visual Conflict Equation: Pill A (+ Pill B) -> Risk */}
+                  {/* Visual Conflict Equation: Pill A (+ Pill B) -> Risk (no orphan operators!) */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex items-center gap-2 rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-2.5 py-1.5">
                       <MedicineFormIcon
@@ -408,7 +408,7 @@ export function PatientPictogramView({
                     </div>
 
                     {!isSingleProfile && (
-                      <>
+                      <div className="inline-flex items-center gap-1.5 shrink-0">
                         <Plus className="h-4 w-4 text-[#DC2626] shrink-0" />
                         <div className="inline-flex items-center gap-2 rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-2.5 py-1.5">
                           <MedicineFormIcon
@@ -420,15 +420,16 @@ export function PatientPictogramView({
                             {alert.drugNames[1]}
                           </span>
                         </div>
-                      </>
+                      </div>
                     )}
 
-                    <ArrowRight className="h-4 w-4 text-[#78716C] shrink-0" />
-
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-3 py-1.5 text-[12px] font-bold text-white">
-                      <RiskIcon className="h-3.5 w-3.5" />
-                      {risk.shortTag}
-                    </span>
+                    <div className="inline-flex items-center gap-1.5 shrink-0">
+                      <ArrowRight className="h-4 w-4 text-[#78716C] shrink-0" />
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-3 py-1.5 text-[12px] font-bold text-white whitespace-nowrap">
+                        <RiskIcon className="h-3.5 w-3.5 shrink-0" />
+                        {risk.shortTag}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="text-[14px] text-[#44403C] leading-snug">
@@ -573,14 +574,14 @@ export function PatientPictogramView({
       <div className="clinical-card rounded-[24px] p-5 sm:p-6 bg-white">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-3 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="font-display text-[20px] font-semibold text-[#1C1917]">
                 {t.askPharmacist}
               </h3>
               <button
                 type="button"
                 onClick={onSwitchToCaregiver}
-                className="no-print text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                className="no-print min-h-[36px] inline-flex items-center text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
                 {t.backToChecker}
               </button>
@@ -596,7 +597,7 @@ export function PatientPictogramView({
 
           {/* Dynamic Deep-Link QR Code (Encodes regimen, profile & language right in URL!) */}
           {qrDataUrl && (
-            <div className="shrink-0 flex items-center gap-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-3.5 md:max-w-[300px]">
+            <div className="shrink-0 flex flex-col min-[420px]:flex-row items-center text-center min-[420px]:text-left gap-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-4 md:max-w-[300px]">
               <img
                 src={qrDataUrl}
                 alt="QR code to open and hear this medication schedule on any phone"
@@ -614,7 +615,7 @@ export function PatientPictogramView({
                 <button
                   type="button"
                   onClick={handleCopyHandoffLink}
-                  className="no-print inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                  className="no-print min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] px-3 py-1 text-[12px] font-semibold text-[#0F766E] hover:border-[#0F766E] cursor-pointer whitespace-nowrap"
                 >
                   {copiedHandoff ? (
                     <>

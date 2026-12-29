@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, CheckCircle2, Plus, ShieldAlert, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Plus, ShieldAlert, X } from "lucide-react";
+import { MedicineFormIcon, detectMedicineForm } from "@/components/MedicationPictograms";
 import { COMMON_OTC_CHIPS } from "@/lib/scenarios";
 import { NormalizedDrug, SafetyAlert } from "@/lib/types";
 
@@ -130,7 +131,7 @@ export function OtcSafetyGraph({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onToggleOtc(chip.name, chip.dose, chip.frequency)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
+                className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
                   isAdded
                     ? "bg-[#0F766E] border-[#0F766E] text-white shadow-xs"
                     : "bg-white border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E] hover:text-[#0F766E]"
@@ -144,11 +145,152 @@ export function OtcSafetyGraph({
         </div>
       </div>
 
-      {/* Warm Dot-Grid Bipartite Medication Conflict Map */}
+      {/* Warm Dot-Grid Bipartite Medication Conflict Map (Desktop SVG + Legible Mobile Cards) */}
       <div className="relative rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] overflow-hidden">
+        {/* Mobile Thumb-Friendly Conflict Flow (replaces shrunken 700px SVG on phones) */}
+        <div className="md:hidden p-3.5 space-y-3">
+          <div className="grid grid-cols-1 gap-2.5">
+            {([
+              { label: "YOUR PRESCRIPTIONS", list: rxDrugs },
+              { label: "PHARMACY / OTC", list: otcDrugs },
+            ] as const).map(
+              (lane) =>
+                lane.list.length > 0 && (
+                  <div
+                    key={lane.label}
+                    className="rounded-xl bg-white border border-[#E7E5E0] p-3 space-y-2"
+                  >
+                    <div className="text-[10.5px] font-bold tracking-[0.07em] text-[#57534E]">
+                      {lane.label}
+                    </div>
+                    <div className="space-y-2">
+                      {lane.list.map((drug) => {
+                        const isCrit = criticalDrugIds.has(drug.id);
+                        const isCaut = !isCrit && cautionDrugIds.has(drug.id);
+                        const profileAlert = profileAlertByDrug.get(drug.id);
+                        const form = detectMedicineForm(drug.normalizedName, drug.dose, drug.isOtc);
+
+                        return (
+                          <button
+                            key={`m-${drug.id}`}
+                            type="button"
+                            onClick={profileAlert ? () => onSelectAlert(profileAlert.id) : undefined}
+                            className={`w-full min-h-[52px] flex items-center justify-between gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${
+                              isCrit
+                                ? "bg-[#FFF5F5] border-[#FCA5A5]"
+                                : isCaut
+                                ? "bg-[#FFFDF5] border-[#FCD34D]"
+                                : "bg-[#FAF9F6] border-[#E7E5E0]"
+                            } ${profileAlert ? "cursor-pointer" : "cursor-default"}`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <MedicineFormIcon
+                                form={form}
+                                tone={isCrit ? "red" : isCaut ? "amber" : "teal"}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-[14px] font-bold text-[#1C1917] leading-tight truncate">
+                                  {drug.normalizedName}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[11.5px] text-[#57534E]">
+                                  <span
+                                    className={`rounded px-1.5 py-0.2 font-bold text-[10px] ${
+                                      drug.isOtc
+                                        ? "bg-[#F0FDFA] text-[#0F766E]"
+                                        : "bg-[#F5F4F0] text-[#44403C]"
+                                    }`}
+                                  >
+                                    {drug.isOtc ? "OTC" : "Rx"}
+                                  </span>
+                                  <span className="truncate">{formatShortDose(drug.dose)}</span>
+                                </div>
+                              </div>
+                            </div>
+                            {profileAlert ? (
+                              <span
+                                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold text-white whitespace-nowrap ${
+                                  profileAlert.severity === "CRITICAL" ? "bg-[#DC2626]" : "bg-[#D97706]"
+                                }`}
+                              >
+                                {profileAlert.type === "PREGNANCY_SAFETY" ? "PREGNANCY RISK" : "CHILD RISK"}
+                              </span>
+                            ) : isCrit ? (
+                              <span className="shrink-0 rounded-full bg-[#DC2626] px-2.5 py-1 text-[10px] font-bold text-white whitespace-nowrap">
+                                DANGER
+                              </span>
+                            ) : isCaut ? (
+                              <span className="shrink-0 rounded-full bg-[#FFFBEB] border border-[#D97706] px-2.5 py-1 text-[10px] font-bold text-[#92400E] whitespace-nowrap">
+                                CAUTION
+                              </span>
+                            ) : (
+                              <span className="shrink-0 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-1 text-[10px] font-bold text-[#115E59] whitespace-nowrap">
+                                CLEAR
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )
+            )}
+          </div>
+
+          {pairAlerts.size > 0 && (
+            <div className="space-y-2">
+              <div className="text-[10.5px] font-bold tracking-[0.07em] text-[#57534E] px-1">
+                DETECTED CONNECTIONS
+              </div>
+              {Array.from(pairAlerts.entries()).map(([pairKey, groupAlerts]) => {
+                const primary = groupAlerts[0];
+                const isCritical = groupAlerts.some((a) => a.severity === "CRITICAL");
+                const isSelected = groupAlerts.some((a) => a.id === selectedAlertId);
+                const badgeLabel =
+                  groupAlerts.length > 1
+                    ? "2x SAME + DANGER"
+                    : primary.type === "DUPLICATE_INGREDIENT"
+                    ? "DOUBLE DOSE"
+                    : primary.type === "TIMING_CONFLICT"
+                    ? "SPACE 4 HRS"
+                    : "DO NOT MIX";
+
+                return (
+                  <button
+                    key={`mp-${pairKey}`}
+                    type="button"
+                    onClick={() => onSelectAlert(primary.id)}
+                    className={`w-full min-h-[48px] flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                      isCritical
+                        ? "bg-[#FEF2F2] border-[#FCA5A5]"
+                        : "bg-[#FFFBEB] border-[#FCD34D]"
+                    } ${isSelected ? "ring-2 ring-[#0F766E]/25" : ""}`}
+                  >
+                    <div className="flex flex-wrap items-center gap-1 text-[12.5px] font-semibold text-[#1C1917] min-w-0">
+                      <span className="truncate max-w-[110px]">{primary.drugNames[0]}</span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#78716C]" />
+                      <span className="truncate max-w-[110px]">{primary.drugNames[1]}</span>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold whitespace-nowrap ${
+                        isCritical
+                          ? "bg-[#DC2626] text-white"
+                          : "bg-white border border-[#D97706] text-[#92400E]"
+                      }`}
+                    >
+                      {badgeLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Interactive Bipartite SVG Flow Map */}
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto max-h-[450px] select-none"
+          className="hidden md:block w-full h-auto max-h-[450px] select-none"
           role="img"
           aria-label="Interactive medication conflict map"
         >
@@ -481,10 +623,10 @@ export function OtcSafetyGraph({
                 type="button"
                 onClick={() => onRemoveDrug(d.id)}
                 title={`Remove ${d.normalizedName}`}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F5F4F0] px-2.5 py-0.5 text-[11px] font-medium text-[#57534E] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[32px] inline-flex items-center gap-1 rounded-full bg-[#F5F4F0] px-3 py-1 text-[11.5px] font-medium text-[#57534E] hover:bg-[#FEE2E2] hover:text-[#991B1B] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {d.rawName}
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5 shrink-0" />
               </button>
             ))}
           </div>

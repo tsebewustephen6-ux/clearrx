@@ -402,11 +402,11 @@ export function ClearRxWorkspace() {
     >
       {/* Clean Consumer-Ready Navigation Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E7E5E0] no-print">
-        <div className="max-w-[1260px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <ClearRxLogo className="h-9 w-9 shrink-0 shadow-xs" />
-            <div className="leading-tight">
-              <span className="font-display text-[21px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+        <div className="max-w-[1260px] mx-auto px-3 sm:px-6 min-h-[60px] py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+            <ClearRxLogo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 shadow-xs" />
+            <div className="leading-tight min-w-0">
+              <span className="font-display text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-[#1C1917] whitespace-nowrap">
                 Clear<span className="text-[#0F766E]">Rx</span>
               </span>
               <p className="text-[11.5px] font-medium text-[#78716C] hidden sm:block">
@@ -415,30 +415,32 @@ export function ClearRxWorkspace() {
             </div>
           </div>
 
-          <div className="inline-flex rounded-full bg-[#F5F4F0] p-1 border border-[#E7E5E0]">
+          <div className="inline-flex rounded-full bg-[#F5F4F0] p-1 border border-[#E7E5E0] shrink-0">
             <button
               type="button"
               onClick={() => setMode("caregiver")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-[12.5px] sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 mode === "caregiver"
                   ? "bg-white text-[#1C1917] shadow-xs"
                   : "text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
-              <Stethoscope className="h-3.5 w-3.5 text-[#0F766E]" />
-              <span>Safety Checker</span>
+              <Stethoscope className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+              <span className="sm:hidden">Safety</span>
+              <span className="hidden sm:inline">Safety Checker</span>
             </button>
             <button
               type="button"
               onClick={() => setMode("patient")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-[12.5px] sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 mode === "patient"
                   ? "bg-[#0F766E] text-white shadow-xs"
                   : "text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>Simple Schedule & Voice</span>
+              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">Schedule</span>
+              <span className="hidden sm:inline">Simple Schedule & Voice</span>
             </button>
           </div>
         </div>
@@ -457,7 +459,7 @@ export function ClearRxWorkspace() {
                 className="hidden sm:block w-[112px] h-[104px] flex-none object-contain"
               />
               <div className="min-w-0 flex-1">
-                <h1 className="font-display text-[25px] sm:text-[29px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
+                <h1 className="font-display text-[23px] sm:text-[29px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
                   Check medicine conflicts & build a simple daily schedule.
                 </h1>
                 <p className="text-[13.5px] text-[#57534E] mt-1 inline-flex items-center gap-1.5">
@@ -467,30 +469,33 @@ export function ClearRxWorkspace() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
               <VoiceHotlineButton variant="header" />
               <button
                 type="button"
                 onClick={() => setMode(mode === "patient" ? "caregiver" : "patient")}
-                className="inline-flex items-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white px-3.5 sm:px-4 py-2.5 text-[12.5px] sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Sparkles className="h-4 w-4" />
-                {mode === "patient" ? "Back to Safety Map" : "Open Simple Schedule"}
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">{mode === "patient" ? "Safety Map" : "Simple Schedule"}</span>
+                <span className="hidden sm:inline">{mode === "patient" ? "Back to Safety Map" : "Open Simple Schedule"}</span>
               </button>
               <button
                 type="button"
                 onClick={handleCopyCaregiverSummary}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] hover:border-[#0F766E] text-[#1C1917] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] hover:border-[#0F766E] text-[#1C1917] px-3.5 sm:px-4 py-2.5 text-[12.5px] sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copiedSummary ? (
                   <>
-                    <Check className="h-4 w-4 text-[#0F766E]" />
-                    Copied Summary
+                    <Check className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                    <span className="sm:hidden">Copied</span>
+                    <span className="hidden sm:inline">Copied Summary</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-4 w-4 text-[#0F766E]" />
-                    Share With Family
+                    <Copy className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                    <span className="sm:hidden">Share Summary</span>
+                    <span className="hidden sm:inline">Share With Family</span>
                   </>
                 )}
               </button>
@@ -500,20 +505,21 @@ export function ClearRxWorkspace() {
                   setMode("patient");
                   setTimeout(() => window.print(), 150);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] hover:border-[#1C1917] text-[#1C1917] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] hover:border-[#1C1917] text-[#1C1917] px-3.5 sm:px-4 py-2.5 text-[12.5px] sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Printer className="h-4 w-4" />
-                Print Fridge Card
+                <Printer className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Print Card</span>
+                <span className="hidden sm:inline">Print Fridge Card</span>
               </button>
             </div>
           </div>
 
           {/* Sleek Sample Switcher Bar */}
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-[#E7E5E0] p-1.5">
-            <span className="px-3 text-[12px] font-semibold text-[#78716C]">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl bg-white border border-[#E7E5E0] p-2 sm:p-1.5">
+            <span className="px-2 sm:px-3 text-[12px] font-semibold text-[#78716C] shrink-0">
               Try a sample:
             </span>
-            <div className="flex flex-wrap flex-1 gap-1.5">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap flex-1 gap-1.5">
               {PATIENT_SCENARIOS.map((sc) => {
                 const isActive = activeScenarioId === sc.id;
                 const dotColor =
@@ -524,10 +530,10 @@ export function ClearRxWorkspace() {
                     key={sc.id}
                     type="button"
                     onClick={() => handleLoadScenario(sc.id)}
-                    className={`flex-1 min-w-[175px] inline-flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all cursor-pointer border ${
+                    className={`min-h-[44px] sm:flex-1 sm:min-w-[175px] inline-flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all cursor-pointer border ${
                       isActive
                         ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59]"
-                        : "bg-transparent border-transparent text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#1C1917]"
+                        : "bg-[#FAF9F6] sm:bg-transparent border-[#E7E5E0] sm:border-transparent text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#1C1917]"
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
@@ -548,10 +554,10 @@ export function ClearRxWorkspace() {
 
         {/* Quiet 1-Line Status Strip */}
         {result && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[13px]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 text-[13px]">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[12px] font-semibold border ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[12px] font-semibold border whitespace-nowrap ${
                   result.overallSeverity === "CRITICAL"
                     ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
                     : result.overallSeverity === "CAUTION"
@@ -560,7 +566,7 @@ export function ClearRxWorkspace() {
                 }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                     result.overallSeverity === "CRITICAL"
                       ? "bg-[#DC2626]"
                       : result.overallSeverity === "CAUTION"
@@ -575,7 +581,7 @@ export function ClearRxWorkspace() {
                   : "All Clear (No Major Conflicts)"}
               </span>
               {activeScenario?.patientContext && (
-                <span className="text-[#57534E] truncate max-w-2xl">
+                <span className="text-[#57534E] sm:truncate sm:max-w-2xl leading-snug">
                   {activeScenario.patientContext}
                 </span>
               )}
@@ -602,10 +608,10 @@ export function ClearRxWorkspace() {
             {/* Caregiver Quick Intake Bar (Patient Profile + Search + Voice + Paste Note + Photo Scan) */}
             <section className="clinical-card rounded-2xl p-4 sm:p-5 no-print space-y-3">
               {/* Compact Who Is This For Toggle (Track 04: Adult / Pregnant / Child) */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2">
-                  <span className="text-[12px] font-semibold text-[#78716C]">Checking for:</span>
-                  <div className="inline-flex rounded-full bg-[#F5F4F0] p-0.5 border border-[#E7E5E0]">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                  <span className="text-[12px] font-semibold text-[#78716C] shrink-0">Checking for:</span>
+                  <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-full bg-[#F5F4F0] p-1 border border-[#E7E5E0]">
                     {(
                       [
                         { id: "adult", label: "Adult", Icon: User },
@@ -617,7 +623,7 @@ export function ClearRxWorkspace() {
                         key={id}
                         type="button"
                         onClick={() => setPatientProfile(id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold transition-all cursor-pointer ${
+                        className={`min-h-[38px] inline-flex items-center justify-center gap-1 rounded-full px-2 sm:px-3 py-1 text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                           patientProfile === id
                             ? id === "adult"
                               ? "bg-white text-[#1C1917] shadow-2xs"
@@ -625,8 +631,8 @@ export function ClearRxWorkspace() {
                             : "text-[#57534E] hover:text-[#1C1917]"
                         }`}
                       >
-                        <Icon className="h-3.5 w-3.5" />
-                        {label}
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{label}</span>
                       </button>
                     ))}
                   </div>
@@ -635,9 +641,9 @@ export function ClearRxWorkspace() {
                 <button
                   type="button"
                   onClick={() => setShowNoteParser((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                  className="min-h-[38px] self-start sm:self-auto inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  <FileText className="h-3.5 w-3.5" />
+                  <FileText className="h-3.5 w-3.5 shrink-0" />
                   {showNoteParser ? "Hide note box" : "Paste clinic / family note"}
                 </button>
               </div>
@@ -688,8 +694,8 @@ export function ClearRxWorkspace() {
                 </div>
               )}
 
-              <form onSubmit={handleAddManual} className="flex flex-col md:flex-row gap-3">
-                <div className="flex-1 flex gap-2 relative">
+              <form onSubmit={handleAddManual} className="flex flex-col md:flex-row gap-2.5 sm:gap-3">
+                <div className="flex-1 flex flex-col sm:flex-row gap-2 relative">
                   <div className="flex-1 relative">
                     <input
                       type="text"
@@ -700,8 +706,8 @@ export function ClearRxWorkspace() {
                         setNewDrugName(e.target.value);
                         setShowSuggestions(true);
                       }}
-                      placeholder="Search any medicine (e.g., Warfarin, Tylenol, Amoxicillin)..."
-                      className="w-full rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
+                      placeholder="Search medicine (e.g., Warfarin, Tylenol)"
+                      className="w-full min-h-[44px] rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
                     />
                     {showSuggestions && suggestions.length > 0 && (
                       <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-xl bg-white border border-[#D6D3CD] shadow-lg overflow-hidden">
@@ -719,7 +725,7 @@ export function ClearRxWorkspace() {
                               }
                               setShowSuggestions(false);
                             }}
-                            className="w-full text-left px-3.5 py-2 hover:bg-[#F0FDFA] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                            className="w-full min-h-[42px] text-left px-3.5 py-2 hover:bg-[#F0FDFA] transition-colors flex items-center justify-between gap-2 cursor-pointer"
                           >
                             <span className="text-[13.5px] font-semibold text-[#1C1917]">
                               {s.name}
@@ -739,35 +745,35 @@ export function ClearRxWorkspace() {
                     value={newDrugDose}
                     onChange={(e) => setNewDrugDose(e.target.value)}
                     placeholder="Dose (optional)"
-                    className="w-32 hidden sm:block rounded-xl border border-[#D6D3CD] bg-white px-3 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
+                    className="w-full sm:w-32 min-h-[44px] rounded-xl border border-[#D6D3CD] bg-white px-3 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white px-4 py-2.5 text-[14px] font-semibold transition-colors cursor-pointer"
+                    className="col-span-2 sm:col-span-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white px-4 py-2.5 text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Plus className="h-4 w-4" />
+                    <Plus className="h-4 w-4 shrink-0" />
                     Add Medicine
                   </button>
                   <button
                     type="button"
                     onClick={handleVoiceInput}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       isListening
                         ? "bg-[#FEF2F2] border-[#DC2626] text-[#991B1B]"
                         : "bg-white border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E]"
                     }`}
                   >
-                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#0F766E]" />}
+                    {isListening ? <MicOff className="h-4 w-4 shrink-0" /> : <Mic className="h-4 w-4 shrink-0 text-[#0F766E]" />}
                     {isListening ? "Listening…" : "Speak"}
                   </button>
                   <label
                     title="Scans your label privately inside your browser. Photos are never uploaded."
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#D6D3CD] hover:border-[#0F766E] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C1917] cursor-pointer transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#D6D3CD] hover:border-[#0F766E] px-3.5 py-2.5 text-[13px] font-semibold text-[#1C1917] cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <Camera className="h-4 w-4 text-[#0F766E]" />
-                    <span>Scan Label Photo</span>
+                    <Camera className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                    <span>Scan Label</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -849,8 +855,8 @@ export function ClearRxWorkspace() {
                               }`}
                             >
                               <div className="p-4 space-y-3">
-                                {/* Visual Conflict Equation Strip (Understand in 0.5s!) */}
-                                <div className="flex flex-wrap items-center gap-1">
+                                {/* Visual Conflict Equation Strip (no orphan arrows!) */}
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-1.5 p-0.5">
                                     <MedicineFormIcon
                                       form={detectMedicineForm(drugA?.normalizedName ?? alert.drugNames[0], drugA?.dose ?? "", Boolean(drugA?.isOtc))}
@@ -863,7 +869,7 @@ export function ClearRxWorkspace() {
                                   </span>
 
                                   {!isSingleProfile && (
-                                    <>
+                                    <span className="inline-flex items-center gap-1 shrink-0">
                                       <Plus className="h-3 w-3 text-[#78716C] shrink-0" />
                                       <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-1.5 p-0.5">
                                         <MedicineFormIcon
@@ -875,20 +881,21 @@ export function ClearRxWorkspace() {
                                           {drugB?.rawName ?? alert.drugNames[1]}
                                         </span>
                                       </span>
-                                    </>
+                                    </span>
                                   )}
 
-                                  <ArrowRight className="h-3 w-3 text-[#A8A29E] shrink-0" />
-
-                                  <span
-                                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10.5px] font-bold ${
-                                      isCrit
-                                        ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
-                                        : "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
-                                    }`}
-                                  >
-                                    <RiskIcon className="h-3 w-3 shrink-0" />
-                                    {risk.shortTag}
+                                  <span className="inline-flex items-center gap-1 shrink-0">
+                                    <ArrowRight className="h-3 w-3 text-[#A8A29E] shrink-0" />
+                                    <span
+                                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10.5px] font-bold ${
+                                        isCrit
+                                          ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
+                                          : "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
+                                      }`}
+                                    >
+                                      <RiskIcon className="h-3 w-3 shrink-0" />
+                                      {risk.shortTag}
+                                    </span>
                                   </span>
                                 </div>
 
@@ -911,9 +918,9 @@ export function ClearRxWorkspace() {
                                   onClick={(e) => e.stopPropagation()}
                                   className="group"
                                 >
-                                  <summary className="text-[11.5px] font-semibold text-[#0F766E] cursor-pointer list-none inline-flex items-center gap-1 hover:underline">
+                                  <summary className="min-h-[34px] text-[12px] font-semibold text-[#0F766E] cursor-pointer list-none inline-flex items-center gap-1 hover:underline">
                                     Official FDA note
-                                    <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
+                                    <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180" />
                                   </summary>
                                   <p className="mt-1.5 text-[11.5px] text-[#57534E] leading-relaxed">
                                     {alert.fdaCitation}
@@ -936,7 +943,7 @@ export function ClearRxWorkspace() {
                       <button
                         type="button"
                         onClick={() => setMode("patient")}
-                        className="text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                        className="min-h-[36px] inline-flex items-center text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Print card →
                       </button>
@@ -966,7 +973,7 @@ export function ClearRxWorkspace() {
                   <button
                     type="button"
                     onClick={() => setMode("patient")}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                    className="min-h-[38px] inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap self-start sm:self-auto"
                   >
                     Open Simple Visual Schedule →
                   </button>
@@ -1055,18 +1062,18 @@ export function ClearRxWorkspace() {
                               href={drug.activeRecall.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 mt-1 font-semibold text-[#991B1B] underline"
+                              className="min-h-[32px] inline-flex items-center gap-1 mt-1 font-semibold text-[#991B1B] underline"
                             >
-                              FDA Enforcement Notice <ExternalLink className="h-3 w-3" />
+                              FDA Enforcement Notice <ExternalLink className="h-3 w-3 shrink-0" />
                             </a>
                           </div>
                         )}
 
                         {(drug.fdaWarnings.boxedWarning || drug.fdaWarnings.interactionsSnippet) && (
-                          <details className="rounded-xl bg-white border border-[#E7E5E0] px-3 py-2 text-[12px] text-[#57534E] group">
-                            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-semibold text-[11.5px] text-[#1C1917]">
+                          <details className="rounded-xl bg-white border border-[#E7E5E0] px-3 py-1.5 text-[12px] text-[#57534E] group">
+                            <summary className="min-h-[34px] cursor-pointer list-none flex items-center justify-between gap-2 font-semibold text-[12px] text-[#1C1917]">
                               <span>Official FDA warning</span>
-                              <ChevronDown className="h-3.5 w-3.5 text-[#78716C] transition-transform group-open:rotate-180" />
+                              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#78716C] transition-transform group-open:rotate-180" />
                             </summary>
                             <p className="mt-2 leading-relaxed">
                               {drug.fdaWarnings.boxedWarning ?? drug.fdaWarnings.interactionsSnippet}
@@ -1099,21 +1106,21 @@ export function ClearRxWorkspace() {
             onClick={() => setExpandedEvidence((v) => !v)}
             className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-2.5">
-              <BookOpen className="h-5 w-5 text-[#0F766E]" />
-              <div>
-                <div className="font-display text-[16px] font-semibold text-[#1C1917]">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <BookOpen className="h-5 w-5 shrink-0 text-[#0F766E] mt-0.5 sm:mt-0" />
+              <div className="min-w-0">
+                <div className="font-display text-[15.5px] sm:text-[16px] font-semibold text-[#1C1917] leading-snug">
                   How ClearRx Works, Medical Sources & Clinical Testing
                 </div>
-                <div className="text-[12.5px] text-[#78716C]">
+                <div className="text-[12.5px] text-[#78716C] mt-0.5">
                   Backed by WHO, CDC, NIH & OpenFDA · Real-world rollout plan & safety verification details
                 </div>
               </div>
             </div>
             {expandedEvidence ? (
-              <ChevronUp className="h-5 w-5 text-[#78716C]" />
+              <ChevronUp className="h-5 w-5 shrink-0 text-[#78716C]" />
             ) : (
-              <ChevronDown className="h-5 w-5 text-[#78716C]" />
+              <ChevronDown className="h-5 w-5 shrink-0 text-[#78716C]" />
             )}
           </button>
 
@@ -1155,7 +1162,7 @@ export function ClearRxWorkspace() {
                     </p>
                   </div>
                   <span className="whitespace-nowrap rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59]">
-                    50/50 Safety Cases Verified
+                    68/68 Safety Cases Verified
                   </span>
                 </div>
 
@@ -1185,13 +1192,16 @@ export function ClearRxWorkspace() {
         </section>
 
         {/* Subtle Phone Hotline & Medical Disclaimer Footer */}
-        <footer className="text-center text-[12px] text-[#78716C] pb-6 space-y-1.5">
-          <div>
+        <footer className="text-center text-[12px] text-[#78716C] pb-6 space-y-1.5 px-1">
+          <div className="leading-relaxed">
             No smartphone or internet? Call our US demo hotline:{" "}
-            <a href={CLEARRX_HOTLINE_TEL} className="font-semibold text-[#0F766E] hover:underline">
+            <a
+              href={CLEARRX_HOTLINE_TEL}
+              className="font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
+            >
               {CLEARRX_HOTLINE_DISPLAY}
             </a>{" "}
-            (powered by Vapi, Deepgram Nova 3 & Gemini Flash, grounded in live OpenFDA data).
+            (powered by Vapi, AssemblyAI Universal 3.6 Pro & Gemini Flash, grounded in live OpenFDA data).
           </div>
           <div>
             <strong>Medical Disclaimer:</strong> ClearRx is an educational medication-literacy and safety-prep tool designed to help patients and caregivers prepare better questions for licensed healthcare professionals. It does not provide medical advice or replace a doctor or pharmacist.

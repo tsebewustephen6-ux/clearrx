@@ -87,18 +87,24 @@ async function runVoiceSafetyCheck(args: Record<string, unknown>): Promise<strin
     );
   }
 
-  const slotOrder = ["morning", "midday", "evening", "bedtime"] as const;
-  const schedSummary = slotOrder
-    .map((slot) => {
-      const items = schedule.filter((s) => s.slot === slot);
-      if (items.length === 0) return null;
-      return `${slot}: ${items.map((i) => i.drugName).join(", ")}`;
-    })
-    .filter(Boolean)
-    .join("; ");
+  if (overallSeverity !== "CRITICAL") {
+    const slotOrder = ["morning", "midday", "evening", "bedtime"] as const;
+    const schedSummary = slotOrder
+      .map((slot) => {
+        const items = schedule.filter((s) => s.slot === slot);
+        if (items.length === 0) return null;
+        return `${slot}: ${items.map((i) => i.drugName).join(", ")}`;
+      })
+      .filter(Boolean)
+      .join("; ");
 
-  if (schedSummary) {
-    lines.push(`Suggested simple daily timing: ${schedSummary}.`);
+    if (schedSummary) {
+      lines.push(`Suggested simple daily timing: ${schedSummary}.`);
+    }
+  } else {
+    lines.push(
+      "Do not take the conflicting medicines together until a doctor or pharmacist confirms a safe plan."
+    );
   }
 
   if (questions[0]) {

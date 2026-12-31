@@ -495,7 +495,7 @@ export function ClearRxWorkspace() {
     >
       {/* Calm, Uncluttered Sticky Top Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E7E5E0] no-print">
-        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 min-h-[60px] py-2 flex items-center justify-between gap-2">
+        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 min-h-[54px] py-1.5 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => goToStep(1)}
@@ -521,7 +521,7 @@ export function ClearRxWorkspace() {
         aria-label="ClearRx steps"
         className="bg-white/80 border-b border-[#E7E5E0] no-print"
       >
-        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-center sm:justify-start gap-1 sm:gap-2">
+        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-center sm:justify-start gap-1 sm:gap-2">
           {STEP_ITEMS.map((item, idx) => {
             const isActive = step === item.id;
             const isDone = item.id < step && medications.length > 0;
@@ -569,334 +569,343 @@ export function ClearRxWorkspace() {
         </div>
       </nav>
 
-      <main className="max-w-[1220px] mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+      <main
+        className={`max-w-[1220px] mx-auto px-4 sm:px-6 ${
+          step === 1 ? "py-4 space-y-4" : "py-5 sm:py-7 space-y-6"
+        }`}
+      >
         {/* ===============================================================
-            STEP 1: CALM GUIDED SETUP ("Who is this for & what do you take?")
+            STEP 1: CALM 2-COLUMN VIEWPORT-FIT SETUP (No Scroll on Desktop!)
            =============================================================== */}
         {step === 1 && (
-          <div className="max-w-[780px] mx-auto space-y-5 no-print">
-            {/* Warm Editorial Welcome */}
-            <div className="flex items-center gap-4 px-1">
-              <img
-                src="/images/hero-clearrx.png"
-                alt="Caregiver and older adult organizing daily medicines"
-                width={104}
-                height={96}
-                className="hidden sm:block w-[104px] h-[96px] flex-none object-contain"
-              />
-              <div className="min-w-0 flex-1">
-                <h1 className="font-display text-[26px] sm:text-[32px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
-                  Let&apos;s check your medicines together.
-                </h1>
-                <p className="text-[14px] sm:text-[15px] text-[#57534E] mt-1.5 leading-relaxed">
-                  We walk you through it in 3 calm steps. Free, private, no account needed.
-                </p>
-              </div>
-            </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch no-print">
+            {/* Left Column: Focused 2-Input Setup Card */}
+            <section className="lg:col-span-7 clinical-card rounded-[24px] p-4 sm:p-5 space-y-4 flex flex-col justify-between">
+              <div className="space-y-4">
+                {/* 1A. Who is this for? */}
+                <div className="space-y-2">
+                  <label className="block text-[12.5px] font-semibold text-[#57534E]">
+                    1. Who is this medicine check for?
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: "adult", label: "Adult", hint: "Standard check", Icon: User },
+                        { id: "pregnant", label: "Pregnant", hint: "Pregnancy risks", Icon: Baby },
+                        { id: "child", label: "Child", hint: "Child safety", Icon: Baby },
+                      ] as const
+                    ).map(({ id, label, hint, Icon }) => {
+                      const active = patientProfile === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => handleSelectProfile(id)}
+                          className={`min-h-[62px] flex flex-col items-center justify-center gap-0.5 rounded-2xl border p-2 transition-all cursor-pointer text-center ${
+                            active
+                              ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59] ring-2 ring-[#0F766E]/15"
+                              : "bg-[#FAF9F6] border-[#E7E5E0] text-[#44403C] hover:border-[#0F766E]"
+                          }`}
+                        >
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active ? "text-[#0F766E]" : "text-[#78716C]"
+                            }`}
+                          />
+                          <span className="text-[13px] font-semibold leading-tight">{label}</span>
+                          <span className="hidden sm:block text-[10.5px] text-[#78716C]">{hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            {/* Single Calm Setup Card */}
-            <section className="clinical-card rounded-[24px] p-5 sm:p-7 space-y-6">
-              {/* 1A. Who is this for? */}
-              <div className="space-y-2.5">
-                <label className="block text-[13px] font-semibold text-[#57534E]">
-                  1. Who is this medicine check for?
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {(
-                    [
-                      { id: "adult", label: "Adult", hint: "Standard check", Icon: User },
-                      { id: "pregnant", label: "Pregnant", hint: "Pregnancy risks", Icon: Baby },
-                      { id: "child", label: "Child", hint: "Child safety", Icon: Baby },
-                    ] as const
-                  ).map(({ id, label, hint, Icon }) => {
-                    const active = patientProfile === id;
-                    return (
+                {/* 1B. Add or paste medicines */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-[12.5px] font-semibold text-[#57534E]">
+                      2. What medicines are being taken?
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowNoteParser((v) => !v)}
+                      className="min-h-[30px] inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                    >
+                      <FileText className="h-3.5 w-3.5 shrink-0" />
+                      {showNoteParser ? "Hide note box" : "Paste clinic or WhatsApp note"}
+                    </button>
+                  </div>
+
+                  {showNoteParser && (
+                    <div className="rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-3 space-y-2">
+                      <textarea
+                        rows={2}
+                        value={clinicNote}
+                        onChange={(e) => setClinicNote(e.target.value)}
+                        placeholder='Example: "6 months pregnant taking iron and levothyroxine, can I take ibuprofen?"'
+                        className="w-full rounded-xl border border-[#D6D3CD] bg-white px-3 py-2 text-[13.5px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const s =
+                                "6 months pregnant taking prenatal iron and levothyroxine, can I take ibuprofen?";
+                              setClinicNote(s);
+                              handleParseNote(s);
+                            }}
+                            className="min-h-[30px] rounded-full bg-white border border-[#D6D3CD] px-2.5 py-0.5 text-[11px] font-medium text-[#57534E] hover:border-[#0F766E] hover:text-[#0F766E] cursor-pointer"
+                          >
+                            Try pregnancy note
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const s =
+                                "7 year old child with fever, gave tylenol and asking about aspirin or nyquil";
+                              setClinicNote(s);
+                              handleParseNote(s);
+                            }}
+                            className="min-h-[30px] rounded-full bg-white border border-[#D6D3CD] px-2.5 py-0.5 text-[11px] font-medium text-[#57534E] hover:border-[#0F766E] hover:text-[#0F766E] cursor-pointer"
+                          >
+                            Try child fever note
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isParsingNote || !clinicNote.trim()}
+                          onClick={() => handleParseNote()}
+                          className="min-h-[34px] rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white px-3.5 py-1 text-[12px] font-semibold cursor-pointer"
+                        >
+                          {isParsingNote ? "Checking..." : "Read Note & Check"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleAddManual} className="space-y-2">
+                    <div className="flex flex-col sm:flex-row gap-2 relative">
+                      <div className="flex-1 relative">
+                        <input
+                          type="text"
+                          value={newDrugName}
+                          onFocus={() => setShowSuggestions(true)}
+                          onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
+                          onChange={(e) => {
+                            setNewDrugName(e.target.value);
+                            setShowSuggestions(true);
+                          }}
+                          placeholder="Search medicine (e.g., Warfarin)"
+                          className="w-full min-h-[42px] rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
+                        />
+                        {showSuggestions && suggestions.length > 0 && (
+                          <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-xl bg-white border border-[#D6D3CD] shadow-lg overflow-hidden">
+                            <div className="px-3.5 py-1.5 bg-[#FAF9F6] border-b border-[#E7E5E0] text-[11px] font-semibold text-[#78716C]">
+                              Suggested Medications
+                            </div>
+                            {suggestions.map((s) => (
+                              <button
+                                key={s.name}
+                                type="button"
+                                onMouseDown={() => {
+                                  setNewDrugName(s.name);
+                                  if (s.strengths[0] && !newDrugDose) {
+                                    setNewDrugDose(s.strengths[0]);
+                                  }
+                                  setShowSuggestions(false);
+                                }}
+                                className="w-full min-h-[40px] text-left px-3.5 py-2 hover:bg-[#F0FDFA] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                              >
+                                <span className="text-[13.5px] font-semibold text-[#1C1917]">
+                                  {s.name}
+                                </span>
+                                {s.strengths[0] && (
+                                  <span className="text-[11.5px] text-[#78716C] truncate max-w-[140px]">
+                                    {s.strengths[0]}
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={newDrugDose}
+                        onChange={(e) => setNewDrugDose(e.target.value)}
+                        placeholder="Dose (optional)"
+                        className="w-full sm:w-32 min-h-[42px] rounded-xl border border-[#D6D3CD] bg-white px-3 py-2 text-[13.5px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
                       <button
-                        key={id}
+                        type="submit"
+                        className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1917] hover:bg-[#292524] text-white px-3 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Plus className="h-3.5 w-3.5 shrink-0" />
+                        <span>Add</span>
+                      </button>
+                      <button
                         type="button"
-                        onClick={() => handleSelectProfile(id)}
-                        className={`min-h-[76px] flex flex-col items-center justify-center gap-1 rounded-2xl border p-2.5 transition-all cursor-pointer text-center ${
-                          active
-                            ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59] ring-2 ring-[#0F766E]/15"
-                            : "bg-[#FAF9F6] border-[#E7E5E0] text-[#44403C] hover:border-[#0F766E]"
+                        onClick={handleVoiceInput}
+                        className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          isListening
+                            ? "bg-[#FEF2F2] border-[#DC2626] text-[#991B1B]"
+                            : "bg-white border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E]"
                         }`}
                       >
-                        <Icon
-                          className={`h-5 w-5 shrink-0 ${
-                            active ? "text-[#0F766E]" : "text-[#78716C]"
-                          }`}
+                        {isListening ? (
+                          <MicOff className="h-3.5 w-3.5 shrink-0" />
+                        ) : (
+                          <Mic className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                        )}
+                        <span>{isListening ? "Stop" : "Speak"}</span>
+                      </button>
+                      <label
+                        title="Scans your label privately inside your browser. Photos are never uploaded."
+                        className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#D6D3CD] hover:border-[#0F766E] px-3 py-1.5 text-[12.5px] font-semibold text-[#1C1917] cursor-pointer transition-colors whitespace-nowrap"
+                      >
+                        <Camera className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                        <span className="sm:hidden">Photo</span>
+                        <span className="hidden sm:inline">Scan Label</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handlePrescriptionUpload}
+                          className="hidden"
                         />
-                        <span className="text-[13.5px] font-semibold leading-tight">{label}</span>
-                        <span className="hidden sm:block text-[11px] text-[#78716C]">{hint}</span>
+                      </label>
+                    </div>
+                  </form>
+
+                  {ocrStatus && (
+                    <p className="text-[12px] font-medium text-[#115E59] bg-[#F0FDFA] border border-[#99F6E4] rounded-xl px-3 py-2">
+                      {ocrStatus}
+                    </p>
+                  )}
+
+                  {/* Clean Selected Medicines Queue */}
+                  {medications.length > 0 && (
+                    <div className="rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11.5px] font-semibold text-[#57534E]">
+                          On your list ({medications.length}):
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveScenarioId("custom");
+                            setMedications([]);
+                          }}
+                          className="min-h-[26px] inline-flex items-center gap-1 text-[11px] font-semibold text-[#78716C] hover:text-[#991B1B] cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Clear list
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {medications.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => handleRemoveDrug(m.id)}
+                            title={`Remove ${m.rawName}`}
+                            className="min-h-[32px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#1C1917] hover:border-[#DC2626] hover:text-[#991B1B] transition-colors cursor-pointer"
+                          >
+                            <span>{m.rawName}</span>
+                            {m.dose && (
+                              <span className="text-[11px] font-medium text-[#78716C]">
+                                {m.dose.replace(/\([^)]*\)/g, "").trim()}
+                              </span>
+                            )}
+                            <X className="h-3 w-3 text-[#78716C] shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Single Unmistakable Primary Action */}
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  disabled={medications.length === 0 || isLoading}
+                  onClick={() => goToStep(2)}
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white px-6 py-2.5 text-[15px] font-semibold transition-colors cursor-pointer shadow-sm"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                      Checking with FDA & NIH...
+                    </>
+                  ) : (
+                    <>
+                      <span>Check My Medicines</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
+                    </>
+                  )}
+                </button>
+
+                <p className="text-center text-[11.5px] text-[#78716C] flex items-center justify-center gap-1.5">
+                  <HeartHandshake className="h-3.5 w-3.5 text-[#0F766E] shrink-0" />
+                  Checked live against official NIH & FDA databases. Zero data saved.
+                </p>
+              </div>
+            </section>
+
+            {/* Right Column: Editorial Welcome + 4 Instant Example Cards */}
+            <aside className="lg:col-span-5 flex flex-col justify-between gap-4">
+              <div className="flex items-center gap-3.5 px-1">
+                <img
+                  src="/images/hero-clearrx.png"
+                  alt="Caregiver and older adult organizing daily medicines"
+                  width={88}
+                  height={82}
+                  className="hidden sm:block w-[88px] h-[82px] flex-none object-contain"
+                />
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-display text-[23px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[#1C1917] leading-tight">
+                    Let&apos;s check your medicines together.
+                  </h1>
+                  <p className="text-[13px] text-[#57534E] mt-1 leading-snug">
+                    3 calm steps. Free, private, no account needed.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[12px] font-semibold text-[#78716C] px-1">
+                  Or tap a real example to jump straight to the answer:
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {PATIENT_SCENARIOS.map((sc) => {
+                    const dotColor =
+                      sc.badgeTone === "critical" ? "bg-[#DC2626]" : "bg-[#D97706]";
+                    return (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        onClick={() => handleLoadScenario(sc.id, true)}
+                        className="min-h-[56px] flex items-center justify-between gap-3 rounded-2xl bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-2.5 text-left transition-all cursor-pointer group"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#1C1917] group-hover:text-[#0F766E]">
+                            <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
+                            <span>{sc.label}</span>
+                          </div>
+                          <p className="text-[11.5px] text-[#78716C] leading-snug">{sc.subtitle}</p>
+                        </div>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#A8A29E] group-hover:text-[#0F766E] transition-transform group-hover:translate-x-0.5" />
                       </button>
                     );
                   })}
                 </div>
               </div>
-
-              {/* 1B. Add or paste medicines */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-[13px] font-semibold text-[#57534E]">
-                    2. What medicines are being taken?
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowNoteParser((v) => !v)}
-                    className="min-h-[34px] inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
-                  >
-                    <FileText className="h-3.5 w-3.5 shrink-0" />
-                    {showNoteParser ? "Hide note box" : "Paste clinic or WhatsApp note"}
-                  </button>
-                </div>
-
-                {showNoteParser && (
-                  <div className="rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-3.5 space-y-2.5">
-                    <textarea
-                      rows={2}
-                      value={clinicNote}
-                      onChange={(e) => setClinicNote(e.target.value)}
-                      placeholder='Example: "6 months pregnant taking iron and levothyroxine, can I take ibuprofen?"'
-                      className="w-full rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const s =
-                              "6 months pregnant taking prenatal iron and levothyroxine, can I take ibuprofen?";
-                            setClinicNote(s);
-                            handleParseNote(s);
-                          }}
-                          className="min-h-[34px] rounded-full bg-white border border-[#D6D3CD] px-3 py-1 text-[11.5px] font-medium text-[#57534E] hover:border-[#0F766E] hover:text-[#0F766E] cursor-pointer"
-                        >
-                          Try pregnancy note
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const s =
-                              "7 year old child with fever, gave tylenol and asking about aspirin or nyquil";
-                            setClinicNote(s);
-                            handleParseNote(s);
-                          }}
-                          className="min-h-[34px] rounded-full bg-white border border-[#D6D3CD] px-3 py-1 text-[11.5px] font-medium text-[#57534E] hover:border-[#0F766E] hover:text-[#0F766E] cursor-pointer"
-                        >
-                          Try child fever note
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isParsingNote || !clinicNote.trim()}
-                        onClick={() => handleParseNote()}
-                        className="min-h-[38px] rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white px-4 py-1.5 text-[12.5px] font-semibold cursor-pointer"
-                      >
-                        {isParsingNote ? "Checking..." : "Read Note & Check"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <form onSubmit={handleAddManual} className="space-y-2.5">
-                  <div className="flex flex-col sm:flex-row gap-2 relative">
-                    <div className="flex-1 relative">
-                      <input
-                        type="text"
-                        value={newDrugName}
-                        onFocus={() => setShowSuggestions(true)}
-                        onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
-                        onChange={(e) => {
-                          setNewDrugName(e.target.value);
-                          setShowSuggestions(true);
-                        }}
-                        placeholder="Search medicine (e.g., Warfarin)"
-                        className="w-full min-h-[46px] rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-[14.5px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
-                      />
-                      {showSuggestions && suggestions.length > 0 && (
-                        <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-xl bg-white border border-[#D6D3CD] shadow-lg overflow-hidden">
-                          <div className="px-3.5 py-1.5 bg-[#FAF9F6] border-b border-[#E7E5E0] text-[11px] font-semibold text-[#78716C]">
-                            Suggested Medications
-                          </div>
-                          {suggestions.map((s) => (
-                            <button
-                              key={s.name}
-                              type="button"
-                              onMouseDown={() => {
-                                setNewDrugName(s.name);
-                                if (s.strengths[0] && !newDrugDose) {
-                                  setNewDrugDose(s.strengths[0]);
-                                }
-                                setShowSuggestions(false);
-                              }}
-                              className="w-full min-h-[42px] text-left px-3.5 py-2 hover:bg-[#F0FDFA] transition-colors flex items-center justify-between gap-2 cursor-pointer"
-                            >
-                              <span className="text-[13.5px] font-semibold text-[#1C1917]">
-                                {s.name}
-                              </span>
-                              {s.strengths[0] && (
-                                <span className="text-[11.5px] text-[#78716C] truncate max-w-[140px]">
-                                  {s.strengths[0]}
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      value={newDrugDose}
-                      onChange={(e) => setNewDrugDose(e.target.value)}
-                      placeholder="Dose (optional)"
-                      className="w-full sm:w-36 min-h-[46px] rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2.5 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="submit"
-                      className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1917] hover:bg-[#292524] text-white px-3 py-2 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <Plus className="h-4 w-4 shrink-0" />
-                      <span>Add</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleVoiceInput}
-                      className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                        isListening
-                          ? "bg-[#FEF2F2] border-[#DC2626] text-[#991B1B]"
-                          : "bg-white border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E]"
-                      }`}
-                    >
-                      {isListening ? (
-                        <MicOff className="h-4 w-4 shrink-0" />
-                      ) : (
-                        <Mic className="h-4 w-4 shrink-0 text-[#0F766E]" />
-                      )}
-                      <span>{isListening ? "Stop" : "Speak"}</span>
-                    </button>
-                    <label
-                      title="Scans your label privately inside your browser. Photos are never uploaded."
-                      className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#D6D3CD] hover:border-[#0F766E] px-3 py-2 text-[13px] font-semibold text-[#1C1917] cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      <Camera className="h-4 w-4 shrink-0 text-[#0F766E]" />
-                      <span className="sm:hidden">Photo</span>
-                      <span className="hidden sm:inline">Scan Label</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePrescriptionUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </form>
-
-                {ocrStatus && (
-                  <p className="text-[12.5px] font-medium text-[#115E59] bg-[#F0FDFA] border border-[#99F6E4] rounded-xl px-3.5 py-2.5">
-                    {ocrStatus}
-                  </p>
-                )}
-
-                {/* Clean Selected Medicines Queue */}
-                {medications.length > 0 && (
-                  <div className="rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-semibold text-[#57534E]">
-                        On your list ({medications.length}):
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveScenarioId("custom");
-                          setMedications([]);
-                        }}
-                        className="min-h-[30px] inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#78716C] hover:text-[#991B1B] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Clear list
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {medications.map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => handleRemoveDrug(m.id)}
-                          title={`Remove ${m.rawName}`}
-                          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] px-3 py-1 text-[13px] font-semibold text-[#1C1917] hover:border-[#DC2626] hover:text-[#991B1B] transition-colors cursor-pointer"
-                        >
-                          <span>{m.rawName}</span>
-                          {m.dose && (
-                            <span className="text-[11.5px] font-medium text-[#78716C]">
-                              {m.dose.replace(/\([^)]*\)/g, "").trim()}
-                            </span>
-                          )}
-                          <X className="h-3.5 w-3.5 text-[#78716C] shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Single Unmistakable Primary Action */}
-              <button
-                type="button"
-                disabled={medications.length === 0 || isLoading}
-                onClick={() => goToStep(2)}
-                className="w-full min-h-[54px] inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white px-6 py-3 text-[16px] font-semibold transition-colors cursor-pointer shadow-sm"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="h-5 w-5 animate-spin shrink-0" />
-                    Checking with FDA & NIH...
-                  </>
-                ) : (
-                  <>
-                    <span>Check My Medicines</span>
-                    <ArrowRight className="h-5 w-5 shrink-0" />
-                  </>
-                )}
-              </button>
-
-              <p className="text-center text-[12.5px] text-[#78716C] flex items-center justify-center gap-1.5">
-                <HeartHandshake className="h-4 w-4 text-[#0F766E] shrink-0" />
-                Checked live against official NIH & FDA databases. Zero data saved.
-              </p>
-            </section>
-
-            {/* Quick 1-Tap Examples (Instant jump straight into Step 2!) */}
-            <section className="space-y-2.5 px-1">
-              <div className="text-[12.5px] font-semibold text-[#78716C] text-center sm:text-left">
-                Or tap a real example to jump straight to the answer:
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {PATIENT_SCENARIOS.map((sc) => {
-                  const dotColor =
-                    sc.badgeTone === "critical" ? "bg-[#DC2626]" : "bg-[#D97706]";
-                  return (
-                    <button
-                      key={sc.id}
-                      type="button"
-                      onClick={() => handleLoadScenario(sc.id, true)}
-                      className="min-h-[60px] flex items-center justify-between gap-3 rounded-2xl bg-white border border-[#E7E5E0] hover:border-[#0F766E] p-3.5 text-left transition-all cursor-pointer group"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[#1C1917] group-hover:text-[#0F766E]">
-                          <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
-                          <span className="truncate">{sc.label}</span>
-                        </div>
-                        <p className="text-[12px] text-[#78716C] leading-snug">{sc.subtitle}</p>
-                      </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-[#A8A29E] group-hover:text-[#0F766E] transition-transform group-hover:translate-x-0.5" />
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            </aside>
           </div>
         )}
 
@@ -1444,23 +1453,23 @@ export function ClearRxWorkspace() {
           <button
             type="button"
             onClick={() => setExpandedEvidence((v) => !v)}
-            className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
           >
-            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-              <BookOpen className="h-5 w-5 shrink-0 text-[#0F766E] mt-0.5 sm:mt-0" />
-              <div className="min-w-0">
-                <div className="font-display text-[15px] sm:text-[16px] font-semibold text-[#1C1917] leading-snug">
-                  How ClearRx Works, Medical Sources & Clinical Testing
-                </div>
-                <div className="text-[12.5px] text-[#78716C] mt-0.5">
-                  Backed by WHO, CDC, NIH & OpenFDA · 75/75 safety cases verified
-                </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen className="h-4 w-4 shrink-0 text-[#0F766E]" />
+              <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
+                <span className="font-display text-[14px] font-semibold text-[#1C1917] leading-snug">
+                  How ClearRx Works, Medical Sources & Testing
+                </span>
+                <span className="text-[11.5px] text-[#78716C]">
+                  WHO, CDC, NIH & OpenFDA · 75/75 verified
+                </span>
               </div>
             </div>
             {expandedEvidence ? (
-              <ChevronUp className="h-5 w-5 shrink-0 text-[#78716C]" />
+              <ChevronUp className="h-4 w-4 shrink-0 text-[#78716C]" />
             ) : (
-              <ChevronDown className="h-5 w-5 shrink-0 text-[#78716C]" />
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#78716C]" />
             )}
           </button>
 
@@ -1534,19 +1543,16 @@ export function ClearRxWorkspace() {
         </section>
 
         {/* Subtle Phone Hotline & Medical Disclaimer Footer */}
-        <footer className="text-center text-[12px] text-[#78716C] pb-6 space-y-1.5 px-1">
-          <div className="leading-relaxed">
-            No smartphone or internet? Call our US demo hotline:{" "}
+        <footer className="text-center text-[11px] text-[#78716C] pb-2 space-y-0.5 px-1">
+          <div className="leading-snug">
+            Hotline:{" "}
             <a
               href={CLEARRX_HOTLINE_TEL}
               className="font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
             >
               {CLEARRX_HOTLINE_DISPLAY}
             </a>{" "}
-            (powered by Vapi, AssemblyAI Universal 3.6 Pro & Gemini Flash, grounded in live OpenFDA data).
-          </div>
-          <div>
-            <strong>Medical Disclaimer:</strong> ClearRx is an educational medication-literacy and safety-prep tool designed to help patients and caregivers prepare better questions for licensed healthcare professionals. It does not provide medical advice or replace a doctor or pharmacist.
+            (Vapi, AssemblyAI Universal 3.6 Pro & Gemini Flash) · Educational safety-prep tool, not medical advice. Confirm with a doctor or pharmacist.
           </div>
         </footer>
       </main>

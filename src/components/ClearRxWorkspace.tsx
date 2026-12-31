@@ -489,13 +489,13 @@ export function ClearRxWorkspace() {
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-300 ${
+      className={`min-h-screen flex flex-col transition-colors duration-300 ${
         step === 3 ? "bg-[#F7F5F0]" : "bg-[#FAF9F6]"
       }`}
     >
       {/* Calm, Uncluttered Sticky Top Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E7E5E0] no-print">
-        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 min-h-[54px] py-1.5 flex items-center justify-between gap-2">
+        <div className="max-w-[1260px] mx-auto px-3 sm:px-6 min-h-[54px] py-1.5 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => goToStep(1)}
@@ -521,7 +521,7 @@ export function ClearRxWorkspace() {
         aria-label="ClearRx steps"
         className="bg-white/80 border-b border-[#E7E5E0] no-print"
       >
-        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-center sm:justify-start gap-1 sm:gap-2">
+        <div className="max-w-[1260px] mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-center sm:justify-start gap-1 sm:gap-2">
           {STEP_ITEMS.map((item, idx) => {
             const isActive = step === item.id;
             const isDone = item.id < step && medications.length > 0;
@@ -570,17 +570,17 @@ export function ClearRxWorkspace() {
       </nav>
 
       <main
-        className={`max-w-[1220px] mx-auto px-4 sm:px-6 ${
-          step === 1 ? "py-4 space-y-4" : "py-5 sm:py-7 space-y-6"
+        className={`w-full max-w-[1260px] mx-auto px-4 sm:px-6 flex-1 flex flex-col ${
+          step === 1 ? "justify-center py-4 sm:py-6 gap-5" : "py-5 sm:py-7 gap-6"
         }`}
       >
         {/* ===============================================================
             STEP 1: CALM 2-COLUMN VIEWPORT-FIT SETUP (No Scroll on Desktop!)
            =============================================================== */}
         {step === 1 && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch no-print">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch no-print">
             {/* Left Column: Focused 2-Input Setup Card */}
-            <section className="lg:col-span-7 clinical-card rounded-[24px] p-4 sm:p-5 space-y-4 flex flex-col justify-between">
+            <section className="lg:col-span-7 clinical-card rounded-[24px] p-5 sm:p-6 space-y-5 flex flex-col justify-between">
               <div className="space-y-4">
                 {/* 1A. Who is this for? */}
                 <div className="space-y-2">
@@ -601,7 +601,7 @@ export function ClearRxWorkspace() {
                           key={id}
                           type="button"
                           onClick={() => handleSelectProfile(id)}
-                          className={`min-h-[62px] flex flex-col items-center justify-center gap-0.5 rounded-2xl border p-2 transition-all cursor-pointer text-center ${
+                          className={`min-h-[70px] flex flex-col items-center justify-center gap-1 rounded-2xl border p-2.5 transition-all cursor-pointer text-center ${
                             active
                               ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59] ring-2 ring-[#0F766E]/15"
                               : "bg-[#FAF9F6] border-[#E7E5E0] text-[#44403C] hover:border-[#0F766E]"
@@ -881,7 +881,7 @@ export function ClearRxWorkspace() {
                 <div className="text-[12px] font-semibold text-[#78716C] px-1">
                   Or tap a real example to jump straight to the answer:
                 </div>
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-1 gap-2.5">
                   {PATIENT_SCENARIOS.map((sc) => {
                     const dotColor =
                       sc.badgeTone === "critical" ? "bg-[#DC2626]" : "bg-[#D97706]";
@@ -890,7 +890,7 @@ export function ClearRxWorkspace() {
                         key={sc.id}
                         type="button"
                         onClick={() => handleLoadScenario(sc.id, true)}
-                        className="min-h-[56px] flex items-center justify-between gap-3 rounded-2xl bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-2.5 text-left transition-all cursor-pointer group"
+                        className="min-h-[64px] flex items-center justify-between gap-3 rounded-2xl bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-4 py-3 text-left transition-all cursor-pointer group"
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#1C1917] group-hover:text-[#0F766E]">
@@ -1449,7 +1449,7 @@ export function ClearRxWorkspace() {
         )}
 
         {/* Public-Health Evidence, Cited Sources & Real-World Feasibility Drawer */}
-        <section className="clinical-card rounded-2xl overflow-hidden no-print max-w-[1220px] mx-auto">
+        <section className="clinical-card rounded-2xl overflow-hidden no-print w-full max-w-[1260px] mx-auto">
           <button
             type="button"
             onClick={() => setExpandedEvidence((v) => !v)}
@@ -1543,19 +1543,20 @@ export function ClearRxWorkspace() {
         </section>
 
         {/* Subtle Phone Hotline & Medical Disclaimer Footer */}
-        <footer className="text-center text-[11px] text-[#78716C] pb-2 space-y-0.5 px-1">
-          <div className="leading-snug">
-            Hotline:{" "}
-            <a
-              href={CLEARRX_HOTLINE_TEL}
-              className="font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
-            >
-              {CLEARRX_HOTLINE_DISPLAY}
-            </a>{" "}
-            (Vapi, AssemblyAI Universal 3.6 Pro & Gemini Flash) · Educational safety-prep tool, not medical advice. Confirm with a doctor or pharmacist.
-          </div>
-        </footer>
       </main>
+
+      <footer className="text-center text-[11.5px] text-[#78716C] py-3 border-t border-[#E7E5E0]/70 bg-white/50 px-4 mt-auto">
+        <div className="max-w-[1260px] mx-auto leading-snug">
+          Hotline:{" "}
+          <a
+            href={CLEARRX_HOTLINE_TEL}
+            className="font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
+          >
+            {CLEARRX_HOTLINE_DISPLAY}
+          </a>{" "}
+          (Vapi, AssemblyAI Universal 3.6 Pro & Gemini Flash) · Educational safety-prep tool, not medical advice. Confirm with a doctor or pharmacist.
+        </div>
+      </footer>
     </div>
   );
 }

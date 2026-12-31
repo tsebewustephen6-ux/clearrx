@@ -570,8 +570,10 @@ export function ClearRxWorkspace() {
       </nav>
 
       <main
-        className={`w-full max-w-[1260px] mx-auto px-4 sm:px-6 flex-1 flex flex-col ${
-          step === 1 ? "justify-center py-4 sm:py-6 gap-5" : "py-5 sm:py-7 gap-6"
+        className={`w-full max-w-[1260px] mx-auto px-4 sm:px-6 flex-1 flex flex-col justify-start ${
+          step === 1
+            ? "pt-4 lg:pt-[clamp(0.75rem,3.5vh,4.5rem)] pb-4 gap-5"
+            : "py-5 sm:py-7 gap-6"
         }`}
       >
         {/* ===============================================================

@@ -5,6 +5,8 @@ import {
   BellPlus,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Droplets,
   Globe,
@@ -12,6 +14,7 @@ import {
   Moon,
   Plus,
   Printer,
+  QrCode,
   ShieldAlert,
   Sun,
   Sunrise,
@@ -29,8 +32,62 @@ import {
   getRiskMeta,
 } from "@/components/MedicationPictograms";
 import { downloadMedicationIcs } from "@/lib/calendar-export";
+import {
+  localizeAlert,
+  localizePharmacistQuestions,
+  localizePurpose,
+  localizeRiskTag,
+  localizeSpacingNote,
+} from "@/lib/alert-i18n";
 import { SCHEDULE_I18N } from "@/lib/i18n";
 import { AnalysisResult, ScheduleLang, TimeSlot } from "@/lib/types";
+
+function scoreSpeechVoice(voice: SpeechSynthesisVoice, targetLang: string): number {
+  const vLang = (voice.lang || "").toLowerCase();
+  const prefix = targetLang.split("-")[0].toLowerCase();
+  if (!vLang.startsWith(prefix)) return -1000;
+
+  let score = 0;
+  if (vLang === targetLang.toLowerCase()) score += 20;
+  else if (
+    (prefix === "en" && /en-(us|gb|au|ca)/.test(vLang)) ||
+    (prefix === "es" && /es-(us|mx|es|419)/.test(vLang))
+  ) {
+    score += 12;
+  }
+
+  const name = voice.name || "";
+  if (/online \(natural\)|neural|\bnatural\b/i.test(name)) score += 120;
+  else if (/wavenet|studio|enhanced|premium/i.test(name)) score += 85;
+  else if (/\bgoogle\b/i.test(name)) score += 65;
+
+  if (
+    /\b(aria|ava|andrew|jenny|guy|sonia|libby|ryan|samantha|daniel|karen|moira|diego|elvira|paloma|denise|henri|swara|madhur|neerja)\b/i.test(
+      name
+    )
+  ) {
+    score += 30;
+  }
+
+  if (/\b(zira|david|mark|helena|hortense|hemant|kalpana|espeak|compact)\b/i.test(name)) {
+    score -= 45;
+  }
+
+  return score;
+}
+
+function pickBestVoice(
+  voices: SpeechSynthesisVoice[],
+  targetLang: string
+): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  const ranked = voices
+    .map((v) => ({ v, score: scoreSpeechVoice(v, targetLang) }))
+    .filter((x) => x.score > -500)
+    .sort((a, b) => b.score - a.score);
+  if (ranked.length > 0) return ranked[0].v;
+  return voices.find((v) => v.lang.toLowerCase().startsWith("en")) || null;
+}
 
 interface PatientPictogramViewProps {
   result: AnalysisResult;
@@ -102,8 +159,25 @@ export function PatientPictogramView({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
   const [activeSentence, setActiveSentence] = useState<string | null>(null);
+  const [activeVoiceName, setActiveVoiceName] = useState<string | null>(null);
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copiedHandoff, setCopiedHandoff] = useState(false);
+  const [expandedHandoff, setExpandedHandoff] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    const loadVoices = () => {
+      const list = synth.getVoices();
+      if (list.length > 0) setAvailableVoices(list);
+    };
+    loadVoices();
+    synth.addEventListener?.("voiceschanged", loadVoices);
+    return () => {
+      synth.removeEventListener?.("voiceschanged", loadVoices);
+    };
+  }, []);
 
   const buildHandoffUrl = () => {
     const base =
@@ -148,6 +222,10 @@ export function PatientPictogramView({
 
   const t = SCHEDULE_I18N[lang];
   const criticalAlerts = result.alerts.filter((a) => a.severity === "CRITICAL");
+  const localizedQuestions =
+    lang === "en"
+      ? result.pharmacistQuestions
+      : localizePharmacistQuestions(result.alerts, lang);
   const drugById = new Map(result.drugs.map((d) => [d.id, d]));
 
   const toggleTaken = (key: string) => {
@@ -159,11 +237,12 @@ export function PatientPictogramView({
     if (criticalAlerts.length > 0) {
       sentences.push(`${t.stopHeading}. ${t.stopSub}`);
       for (const a of criticalAlerts) {
+        const loc = localizeAlert(a, lang);
         const pairText =
           a.drugIds[0] === a.drugIds[1]
             ? `${a.drugNames[0]}.`
             : `${a.drugNames[0]} + ${a.drugNames[1]}.`;
-        sentences.push(`${pairText} ${a.plainExplanation}`);
+        sentences.push(`${pairText} ${loc.plainExplanation}`);
       }
     }
 
@@ -192,6 +271,7 @@ export function PatientPictogramView({
     }
     setIsSpeaking(false);
     setActiveSentence(null);
+    setActiveVoiceName(null);
   };
 
   const handleSpeak = () => {
@@ -213,13 +293,17 @@ export function PatientPictogramView({
     synth.cancel();
 
     setTimeout(() => {
-      const voices = synth.getVoices();
-      const targetPrefix = t.speechLang.split("-")[0];
-      const preferredVoice =
-        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix) && /natural|google|zira|david|aria/i.test(v.name)) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
-        voices.find((v) => v.lang.startsWith("en")) ||
-        null;
+      const liveVoices = synth.getVoices();
+      const pool = liveVoices.length > 0 ? liveVoices : availableVoices;
+      const preferredVoice = pickBestVoice(pool, t.speechLang);
+      const isNatural = Boolean(
+        preferredVoice && /natural|neural|google|wavenet|studio|enhanced|premium/i.test(preferredVoice.name)
+      );
+      setActiveVoiceName(
+        preferredVoice
+          ? preferredVoice.name.replace(/^Microsoft\s+/i, "").replace(/\s+-\s+.+$/, "")
+          : null
+      );
 
       let idx = 0;
 
@@ -227,6 +311,7 @@ export function PatientPictogramView({
         if (idx >= sentences.length) {
           setIsSpeaking(false);
           setActiveSentence(null);
+          setActiveVoiceName(null);
           return;
         }
 
@@ -235,7 +320,8 @@ export function PatientPictogramView({
         const utterance = new SpeechSynthesisUtterance(text);
         if (preferredVoice) utterance.voice = preferredVoice;
         utterance.lang = preferredVoice?.lang || t.speechLang;
-        utterance.rate = 0.94;
+        utterance.rate = isNatural ? 0.96 : 0.92;
+        utterance.pitch = 1.0;
         utterance.volume = 1;
 
         utterance.onend = () => {
@@ -247,6 +333,7 @@ export function PatientPictogramView({
           if (ev.error === "canceled" || ev.error === "interrupted") return;
           setIsSpeaking(false);
           setActiveSentence(null);
+          setActiveVoiceName(null);
           setSpeechStatus(
             `Audio playback blocked (${ev.error}). Check volume or open in standard Chrome or Edge.`
           );
@@ -263,28 +350,28 @@ export function PatientPictogramView({
   const slots: TimeSlot[] = ["morning", "midday", "evening", "bedtime"];
 
   return (
-    <div className="space-y-6">
-      {/* Warm Paper Visual Header + Giant Audio & Print Controls */}
-      <div className="clinical-card rounded-[24px] p-5 sm:p-6 bg-white">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="flex items-center gap-4">
+    <div className="space-y-4">
+      {/* Warm Paper Visual Header + Audio, Alarms & Print Controls */}
+      <div className="clinical-card rounded-[22px] p-4 sm:px-5 sm:py-4 bg-white">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
             <img
               src="/images/fridge-card-spot.png"
               alt="Daily pill schedule fridge card illustration"
-              width={96}
-              height={104}
-              className="hidden sm:block w-[96px] h-[104px] flex-none object-contain"
+              width={72}
+              height={78}
+              className="hidden sm:block w-[72px] h-[78px] flex-none object-contain"
             />
             <div>
-              <h2 className="font-display text-[26px] sm:text-[30px] font-semibold text-[#1C1917] leading-tight">
+              <h2 className="font-display text-[22px] sm:text-[25px] font-semibold text-[#1C1917] leading-tight">
                 {t.guideTitle}
               </h2>
-              <p className="text-[15px] text-[#57534E] mt-1">
+              <p className="text-[13.5px] text-[#57534E] mt-0.5">
                 {t.guideSubtitle}
               </p>
               {/* 1-Tap Multilingual Switcher (English, Español, Français, हिन्दी) */}
-              <div className="mt-3 flex flex-wrap items-center gap-2 no-print">
-                <Globe className="h-4 w-4 shrink-0 text-[#0F766E]" />
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 no-print">
+                <Globe className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
                 {(Object.keys(SCHEDULE_I18N) as ScheduleLang[]).map((code) => (
                   <button
                     key={code}
@@ -293,7 +380,7 @@ export function PatientPictogramView({
                       stopSpeech();
                       setLang(code);
                     }}
-                    className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer border whitespace-nowrap ${
+                    className={`min-h-[32px] rounded-full px-3 py-1 text-[12px] font-semibold transition-colors cursor-pointer border whitespace-nowrap ${
                       lang === code
                         ? "bg-[#0F766E] border-[#0F766E] text-white"
                         : "bg-[#FAF9F6] border-[#E7E5E0] text-[#57534E] hover:border-[#0F766E]"
@@ -306,11 +393,11 @@ export function PatientPictogramView({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 no-print w-full md:w-auto shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 no-print w-full md:w-auto shrink-0">
             <button
               type="button"
               onClick={handleSpeak}
-              className={`col-span-2 sm:col-span-1 min-h-[52px] inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-[15.5px] font-semibold transition-all cursor-pointer shadow-sm whitespace-nowrap ${
+              className={`col-span-2 sm:col-span-1 min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full px-4 sm:px-5 py-2 text-[13.5px] font-semibold transition-all cursor-pointer shadow-xs whitespace-nowrap ${
                 isSpeaking
                   ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
                   : "bg-[#0F766E] text-white hover:bg-[#115E59]"
@@ -318,12 +405,12 @@ export function PatientPictogramView({
             >
               {isSpeaking ? (
                 <>
-                  <VolumeX className="h-5 w-5 shrink-0" />
+                  <VolumeX className="h-4 w-4 shrink-0" />
                   {t.stop}
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-5 w-5 shrink-0" />
+                  <Volume2 className="h-4 w-4 shrink-0" />
                   {t.listen}
                 </>
               )}
@@ -332,18 +419,18 @@ export function PatientPictogramView({
             <button
               type="button"
               onClick={() => downloadMedicationIcs(result.schedule)}
-              className="min-h-[52px] inline-flex items-center justify-center gap-2 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-4 sm:px-5 py-3 text-[14px] sm:text-[15px] font-semibold text-[#115E59] hover:bg-[#CCFBF1] transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-3.5 sm:px-4 py-2 text-[13px] sm:text-[13.5px] font-semibold text-[#115E59] hover:bg-[#CCFBF1] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <BellPlus className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
+              <BellPlus className="h-4 w-4 shrink-0" />
               {t.alarms}
             </button>
 
             <button
               type="button"
               onClick={() => window.print()}
-              className="min-h-[52px] inline-flex items-center justify-center gap-2 rounded-full bg-white border-2 border-[#1C1917] px-4 sm:px-5 py-3 text-[14px] sm:text-[15px] font-semibold text-[#1C1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#1C1917] px-3.5 sm:px-4 py-2 text-[13px] sm:text-[13.5px] font-semibold text-[#1C1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Printer className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
+              <Printer className="h-4 w-4 shrink-0" />
               {t.print}
             </button>
           </div>
@@ -351,9 +438,16 @@ export function PatientPictogramView({
 
         {/* Live Caption Strip While Reading Aloud */}
         {activeSentence && (
-          <div className="mt-4 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] px-4 py-3 flex items-center gap-3 no-print">
-            <Volume2 className="h-5 w-5 shrink-0 text-[#0F766E] animate-pulse" />
-            <p className="text-[15px] font-medium text-[#115E59]">{activeSentence}</p>
+          <div className="mt-4 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] px-4 py-3 flex flex-wrap items-center justify-between gap-2 no-print">
+            <div className="flex items-center gap-3 min-w-0">
+              <Volume2 className="h-5 w-5 shrink-0 text-[#0F766E] animate-pulse" />
+              <p className="text-[14.5px] font-medium text-[#115E59]">{activeSentence}</p>
+            </div>
+            {activeVoiceName && (
+              <span className="rounded-full bg-white border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F766E] whitespace-nowrap shrink-0">
+                {activeVoiceName}
+              </span>
+            )}
           </div>
         )}
 
@@ -388,6 +482,7 @@ export function PatientPictogramView({
               const dB = drugById.get(alert.drugIds[1]);
               const risk = getRiskMeta(alert.title, alert.type);
               const RiskIcon = risk.Icon;
+              const loc = localizeAlert(alert, lang);
 
               return (
                 <div
@@ -427,13 +522,13 @@ export function PatientPictogramView({
                       <ArrowRight className="h-4 w-4 text-[#78716C] shrink-0" />
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-3 py-1.5 text-[12px] font-bold text-white whitespace-nowrap">
                         <RiskIcon className="h-3.5 w-3.5 shrink-0" />
-                        {risk.shortTag}
+                        {localizeRiskTag(risk.shortTag, lang)}
                       </span>
                     </div>
                   </div>
 
                   <p className="text-[14px] text-[#44403C] leading-snug">
-                    {alert.plainExplanation}
+                    {loc.plainExplanation}
                   </p>
                 </div>
               );
@@ -443,7 +538,7 @@ export function PatientPictogramView({
       )}
 
       {/* 4 Unmistakable Time-of-Day Visual Pictogram Blocks */}
-      <div className="grid gap-5 md:grid-cols-2 items-start">
+      <div className="grid gap-4 md:grid-cols-2 items-start">
         {slots.map((slot) => {
           const items = result.schedule.filter((s) => s.slot === slot);
           if (items.length === 0) return null;
@@ -453,22 +548,22 @@ export function PatientPictogramView({
           return (
             <div
               key={slot}
-              className="clinical-card rounded-[24px] overflow-hidden bg-white"
+              className="clinical-card rounded-[20px] overflow-hidden bg-white"
             >
-              <div className={`flex items-center justify-between gap-3 px-5 py-4 border-b ${meta.bg} ${meta.border}`}>
-                <div className="flex items-center gap-3.5">
-                  <div className={`rounded-2xl p-3 ${meta.iconBg} ${meta.iconColor}`}>
-                    <IconComponent className="h-7 w-7" />
+              <div className={`flex items-center justify-between gap-3 px-4 py-2.5 border-b ${meta.bg} ${meta.border}`}>
+                <div className="flex items-center gap-2.5">
+                  <div className={`rounded-xl p-2 ${meta.iconBg} ${meta.iconColor}`}>
+                    <IconComponent className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-display text-[21px] font-semibold text-[#1C1917]">
+                    <h3 className="font-display text-[17px] font-semibold text-[#1C1917] leading-tight">
                       {t.slots[slot].label}
                     </h3>
-                    <p className="text-[14px] text-[#57534E]">{t.slots[slot].sublabel}</p>
+                    <p className="text-[12px] text-[#57534E]">{t.slots[slot].sublabel}</p>
                   </div>
                 </div>
-                <span className="rounded-full bg-white/90 border border-[#E7E5E0] px-3 py-1 text-[13px] font-bold text-[#1C1917]">
-                  {items.length} {items.length === 1 ? "item" : "items"}
+                <span className="rounded-full bg-white/90 border border-[#E7E5E0] px-2.5 py-0.5 text-[12px] font-bold text-[#1C1917]">
+                  {items.length} {items.length === 1 ? t.itemSingular : t.itemPlural}
                 </span>
               </div>
 
@@ -482,85 +577,85 @@ export function PatientPictogramView({
                   const PurposeIcon = purpose.Icon;
 
                   return (
-                    <div key={key} className="p-5 flex flex-col gap-3.5">
+                    <div key={key} className="p-3.5 flex flex-col gap-2.5">
                       <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0">
                           <MedicineFormIcon
                             form={form}
                             tone={item.hasCriticalAlert ? "red" : "teal"}
-                            size="lg"
+                            size="md"
                           />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-display text-[19px] font-semibold text-[#1C1917] truncate">
+                              <span className="font-display text-[16.5px] font-semibold text-[#1C1917] truncate">
                                 {item.drugName}
                               </span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                              <span className="rounded-lg bg-[#F5F4F0] border border-[#E7E5E0] px-2 py-0.5 text-[12.5px] font-semibold text-[#1C1917]">
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span className="rounded-lg bg-[#F5F4F0] border border-[#E7E5E0] px-2 py-0.5 text-[11.5px] font-semibold text-[#1C1917]">
                                 {item.dose}
                               </span>
-                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${purpose.bg} ${purpose.color}`}>
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${purpose.bg} ${purpose.color}`}>
                                 <PurposeIcon className="h-3 w-3" />
-                                {purpose.label}
+                                {localizePurpose(purpose.label, lang)}
                               </span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Giant Visual Dose Count */}
-                        <div className="text-center rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] px-3.5 py-2 shrink-0">
-                          <div className="text-[11px] font-semibold text-[#78716C] uppercase">{t.take}</div>
-                          <div className="text-[20px] font-bold text-[#1C1917] leading-none mt-0.5">
+                        {/* Visual Dose Count */}
+                        <div className="text-center rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-3 py-1.5 shrink-0">
+                          <div className="text-[10px] font-semibold text-[#78716C] uppercase">{t.take}</div>
+                          <div className="text-[17px] font-bold text-[#1C1917] leading-none mt-0.5">
                             {item.pillsPerDose}
                           </div>
                         </div>
                       </div>
 
-                      {/* Scannable Visual Rule Badges (Minimal Reading!) */}
-                      <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
-                        {item.withFood === "WITH_FOOD" ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-3.5 py-1.5 text-[#115E59]">
-                            <Utensils className="h-4 w-4" /> {t.withFood}
-                          </span>
-                        ) : item.withFood === "EMPTY_STOMACH" ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-1.5 text-[#92400E]">
-                            <Droplets className="h-4 w-4" /> {t.emptyStomach}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F4F0] border border-[#E7E5E0] px-3.5 py-1.5 text-[#44403C]">
-                            <Droplets className="h-4 w-4" /> {t.withWater}
-                          </span>
-                        )}
+                      {/* Scannable Visual Rule Badges + Compact Mark Taken Pill */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold">
+                          {item.withFood === "WITH_FOOD" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-1 text-[#115E59]">
+                              <Utensils className="h-3.5 w-3.5" /> {t.withFood}
+                            </span>
+                          ) : item.withFood === "EMPTY_STOMACH" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-1 text-[#92400E]">
+                              <Droplets className="h-3.5 w-3.5" /> {t.emptyStomach}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F5F4F0] border border-[#E7E5E0] px-2.5 py-1 text-[#44403C]">
+                              <Droplets className="h-3.5 w-3.5" /> {t.withWater}
+                            </span>
+                          )}
 
-                        {item.hasCriticalAlert && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-1.5 text-[#991B1B]">
-                            <ShieldAlert className="h-4 w-4" /> {t.askFirst}
-                          </span>
-                        )}
+                          {item.hasCriticalAlert && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF2F2] border border-[#FECACA] px-2.5 py-1 text-[#991B1B]">
+                              <ShieldAlert className="h-3.5 w-3.5" /> {t.askFirst}
+                            </span>
+                          )}
 
-                        {item.spacingNote && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-1.5 text-[#92400E]">
-                            <Clock className="h-4 w-4 shrink-0" />
-                            {/4\s*hr|4\+|calcium|iron/i.test(item.spacingNote)
-                              ? t.spacingBadge
-                              : item.spacingNote}
-                          </span>
-                        )}
+                          {item.spacingNote && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-1 text-[#92400E]">
+                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                              {localizeSpacingNote(item.spacingNote, lang)}
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleTaken(key)}
+                          className={`no-print min-h-[34px] rounded-full px-3.5 py-1 font-semibold text-[12.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                            isTaken
+                              ? "bg-[#0F766E] border border-[#0F766E] text-white"
+                              : "bg-[#FAF9F6] border border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E]"
+                          }`}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {isTaken ? t.takenToday : t.markTaken}
+                        </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleTaken(key)}
-                        className={`no-print min-h-[50px] w-full rounded-full font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                          isTaken
-                            ? "bg-[#F0FDFA] border-2 border-[#0F766E] text-[#115E59]"
-                            : "bg-[#FAF9F6] border border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E]"
-                        }`}
-                      >
-                        <CheckCircle2 className="h-5 w-5" />
-                        {isTaken ? t.takenToday : t.markTaken}
-                      </button>
                     </div>
                   );
                 })}
@@ -570,66 +665,98 @@ export function PatientPictogramView({
         })}
       </div>
 
-      {/* Printable Pharmacist Questions + Branded Scannable QR Handoff Card */}
-      <div className="clinical-card rounded-[24px] p-5 sm:p-6 bg-white">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 className="font-display text-[20px] font-semibold text-[#1C1917]">
-                {t.askPharmacist}
-              </h3>
-              <button
-                type="button"
-                onClick={onSwitchToCaregiver}
-                className="no-print min-h-[36px] inline-flex items-center text-[13px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap shrink-0"
-              >
-                {t.backToChecker}
-              </button>
-            </div>
-            <ol className="space-y-2 list-decimal list-inside text-[15.5px] text-[#44403C]">
-              {result.pharmacistQuestions.map((q, idx) => (
-                <li key={idx} className="leading-relaxed">
-                  {q}
-                </li>
-              ))}
-            </ol>
+      {/* Expandable QR Phone Handoff & Pharmacist Questions (Always shown when printing!) */}
+      <div className="clinical-card rounded-2xl overflow-hidden bg-white">
+        <button
+          type="button"
+          onClick={() => setExpandedHandoff((v) => !v)}
+          className="no-print w-full min-h-[48px] px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <QrCode className="h-4 w-4 text-[#0F766E] shrink-0" />
+            <span className="font-display text-[15px] font-semibold text-[#1C1917]">
+              {t.qrHandoffTitle} {t.askPharmacist}
+            </span>
+            <span className="text-[12px] text-[#78716C]">
+              {t.qrHandoffMeta} · {localizedQuestions.length}
+            </span>
           </div>
+          <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F766E] shrink-0">
+            <span className="hidden sm:inline">
+              {expandedHandoff ? t.hideLabel : t.expandLabel}
+            </span>
+            {expandedHandoff ? (
+              <ChevronUp className="h-4 w-4 shrink-0" />
+            ) : (
+              <ChevronDown className="h-4 w-4 shrink-0" />
+            )}
+          </span>
+        </button>
 
-          {/* Dynamic Deep-Link QR Code (Encodes regimen, profile & language right in URL!) */}
-          {qrDataUrl && (
-            <div className="shrink-0 flex flex-col min-[420px]:flex-row items-center text-center min-[420px]:text-left gap-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-4 md:max-w-[300px]">
-              <img
-                src={qrDataUrl}
-                alt="QR code to open and hear this medication schedule on any phone"
-                width={96}
-                height={96}
-                className="w-[96px] h-[96px] flex-none rounded-xl border border-[#E7E5E0] bg-white p-1"
-              />
-              <div className="min-w-0 space-y-1.5">
-                <div className="font-display text-[14px] font-semibold text-[#1C1917] leading-snug">
-                  {t.scanQrTitle}
-                </div>
-                <p className="text-[12px] text-[#78716C] leading-snug">
-                  {t.scanQrSub}
-                </p>
+        <div
+          className={`${
+            expandedHandoff ? "block" : "hidden print:block"
+          } border-t border-[#E7E5E0] p-4 sm:p-5`}
+        >
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <h3 className="font-display text-[18px] font-semibold text-[#1C1917]">
+                  {t.askPharmacist}
+                </h3>
                 <button
                   type="button"
-                  onClick={handleCopyHandoffLink}
-                  className="no-print min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] px-3 py-1 text-[12px] font-semibold text-[#0F766E] hover:border-[#0F766E] cursor-pointer whitespace-nowrap"
+                  onClick={onSwitchToCaregiver}
+                  className="no-print min-h-[34px] inline-flex items-center text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  {copiedHandoff ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" /> {t.linkCopied}
-                    </>
-                  ) : (
-                    <>
-                      <Link2 className="h-3.5 w-3.5" /> {t.copyLink}
-                    </>
-                  )}
+                  {t.backToChecker}
                 </button>
               </div>
+              <ol className="space-y-1.5 list-decimal list-inside text-[14px] text-[#44403C]">
+                {localizedQuestions.map((q, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {q}
+                  </li>
+                ))}
+              </ol>
             </div>
-          )}
+
+            {/* Dynamic Deep-Link QR Code (Encodes regimen, profile & language right in URL!) */}
+            {qrDataUrl && (
+              <div className="shrink-0 flex flex-col min-[420px]:flex-row items-center text-center min-[420px]:text-left gap-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] p-4 md:max-w-[300px]">
+                <img
+                  src={qrDataUrl}
+                  alt="QR code to open and hear this medication schedule on any phone"
+                  width={92}
+                  height={92}
+                  className="w-[92px] h-[92px] flex-none rounded-xl border border-[#E7E5E0] bg-white p-1"
+                />
+                <div className="min-w-0 space-y-1.5">
+                  <div className="font-display text-[13.5px] font-semibold text-[#1C1917] leading-snug">
+                    {t.scanQrTitle}
+                  </div>
+                  <p className="text-[11.5px] text-[#78716C] leading-snug">
+                    {t.scanQrSub}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyHandoffLink}
+                    className="no-print min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] px-3 py-1 text-[12px] font-semibold text-[#0F766E] hover:border-[#0F766E] cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedHandoff ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" /> {t.linkCopied}
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="h-3.5 w-3.5" /> {t.copyLink}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -7,9 +7,16 @@ import {
 } from "../src/lib/note-parser";
 import {
   build24HourSchedule,
+  DETERMINISTIC_RULES,
   escalateSeverity,
+  PROFILE_SAFETY_RULES,
   runDeterministicSafetyFloor,
 } from "../src/lib/safety-engine";
+import {
+  localizeAlert,
+  localizePharmacistQuestions,
+  localizeRiskTag,
+} from "../src/lib/alert-i18n";
 import { Severity } from "../src/lib/types";
 
 interface BenchmarkCase {
@@ -430,4 +437,81 @@ describe("ClearRx 50-Case Clinical Safety Floor Benchmark", () => {
       }
     });
   }
+});
+
+describe("Multilingual Alert Localization (ES / FR / HI)", () => {
+  it("translates every curated adult and profile safety rule into ES, FR, and HI", () => {
+    const langs = ["es", "fr", "hi"] as const;
+    for (const rule of DETERMINISTIC_RULES) {
+      for (const lang of langs) {
+        const res = localizeAlert(
+          {
+            id: `rule-${rule.id}-a-b`,
+            severity: rule.severity,
+            type: rule.type,
+            drugIds: ["a", "b"],
+            drugNames: ["DrugA", "DrugB"],
+            sharedOrConflictingIngredients: ["x"],
+            title: rule.title,
+            plainExplanation: rule.plainExplanation,
+            clinicalMechanism: rule.clinicalMechanism,
+            actionStep: rule.actionStep,
+            fdaCitation: rule.fdaCitation,
+            source: "DETERMINISTIC_SAFETY_FLOOR",
+          },
+          lang
+        );
+        expect(res.title).not.toBe(rule.title);
+        expect(res.plainExplanation).not.toBe(rule.plainExplanation);
+        expect(res.isLiveFdaEn).toBe(false);
+      }
+    }
+    for (const rule of PROFILE_SAFETY_RULES) {
+      for (const lang of langs) {
+        const res = localizeAlert(
+          {
+            id: `profile-${rule.id}-a`,
+            severity: rule.severity,
+            type: rule.profile === "pregnant" ? "PREGNANCY_SAFETY" : "PEDIATRIC_SAFETY",
+            drugIds: ["a", "a"],
+            drugNames: ["DrugA", rule.profile === "pregnant" ? "Pregnancy" : "Child Safety"],
+            sharedOrConflictingIngredients: ["x"],
+            title: rule.title,
+            plainExplanation: rule.plainExplanation,
+            clinicalMechanism: rule.clinicalMechanism,
+            actionStep: rule.actionStep,
+            fdaCitation: rule.fdaCitation,
+            source: "DETERMINISTIC_SAFETY_FLOOR",
+          },
+          lang
+        );
+        expect(res.title).not.toBe(rule.title);
+        expect(res.plainExplanation).not.toBe(rule.plainExplanation);
+        expect(res.isLiveFdaEn).toBe(false);
+      }
+    }
+  });
+
+  it("localizes duplicate acetaminophen alerts, risk tags, and pharmacist questions", () => {
+    const dupAlert = {
+      id: "dup-a-b-acetaminophen",
+      severity: "CRITICAL" as const,
+      type: "DUPLICATE_INGREDIENT" as const,
+      drugIds: ["a", "b"] as [string, string],
+      drugNames: ["Percocet", "NyQuil"] as [string, string],
+      sharedOrConflictingIngredients: ["acetaminophen"],
+      title: "Hidden Duplicate Acetaminophen",
+      plainExplanation: "English text",
+      clinicalMechanism: "",
+      actionStep: "",
+      fdaCitation: "",
+      source: "DETERMINISTIC_SAFETY_FLOOR" as const,
+    };
+    expect(localizeAlert(dupAlert, "es").title).toContain("Acetaminofén");
+    expect(localizeAlert(dupAlert, "fr").title).toContain("paracétamol");
+    expect(localizeAlert(dupAlert, "hi").title).toContain("एसिटामिनोफेन");
+    expect(localizeRiskTag("Bleeding risk", "es")).toBe("Riesgo sangrado");
+    expect(localizeRiskTag("Pregnancy risk", "fr")).toBe("Risque grossesse");
+    expect(localizePharmacistQuestions([dupAlert], "hi")[0]).toContain("Percocet");
+  });
 });

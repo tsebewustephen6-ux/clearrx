@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
       status: "done",
       detail:
         alerts.length > 0
-          ? `Flagged ${alerts.length} clinical alert(s) — overall status: ${overallSeverity}`
+          ? `Flagged ${alerts.length} clinical alert(s), overall status: ${overallSeverity}`
           : "0 high-severity interactions or duplicate active ingredients found",
       durationMs: Math.max(2, Date.now() - t1),
     });

@@ -2,7 +2,7 @@
 
 import React from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, Plus, ShieldAlert, X } from "lucide-react";
-import { MedicineFormIcon, detectMedicineForm } from "@/components/MedicationPictograms";
+import { MedicineFormIcon, detectMedicineForm, getRiskMeta } from "@/components/MedicationPictograms";
 import { COMMON_OTC_CHIPS } from "@/lib/scenarios";
 import { NormalizedDrug, SafetyAlert } from "@/lib/types";
 
@@ -34,11 +34,11 @@ export function OtcSafetyGraph({
   const rxDrugs = drugs.filter((d) => !d.isOtc);
   const otcDrugs = drugs.filter((d) => d.isOtc);
   const maxColCount = Math.max(rxDrugs.length, otcDrugs.length, 1);
-  const height = Math.max(368, maxColCount * 98 + 94);
+  const height = Math.max(300, maxColCount * 86 + 128);
 
   const positions = new Map<string, { x: number; y: number }>();
-  const topPad = 82;
-  const bottomPad = 48;
+  const topPad = 88;
+  const bottomPad = 60;
   const usableH = height - topPad - bottomPad;
 
   const placeColumn = (list: NormalizedDrug[], x: number) => {
@@ -51,7 +51,19 @@ export function OtcSafetyGraph({
     });
   };
 
-  if (otcDrugs.length > 0 && rxDrugs.length > 0) {
+  const hasSplit = otcDrugs.length > 0 && rxDrugs.length > 0;
+  const leftLaneTitle = hasSplit
+    ? "YOUR PRESCRIPTIONS"
+    : rxDrugs.length === 0 && otcDrugs.length > 0
+    ? "OVER-THE-COUNTER (OTC)"
+    : "YOUR MEDICINES";
+  const rightLaneTitle = hasSplit
+    ? "OVER-THE-COUNTER (OTC)"
+    : rxDrugs.length === 0 && otcDrugs.length > 0
+    ? "OVER-THE-COUNTER (OTC)"
+    : "YOUR MEDICINES";
+
+  if (hasSplit) {
     placeColumn(rxDrugs, 128);
     placeColumn(otcDrugs, 572);
   } else {
@@ -92,11 +104,11 @@ export function OtcSafetyGraph({
   const activeNamesLower = new Set(drugs.map((d) => d.rawName.toLowerCase()));
 
   return (
-    <div className="clinical-card rounded-2xl p-5 sm:p-6">
+    <div className="clinical-card rounded-2xl p-4 sm:p-5">
       {/* Crisp Non-Squeezed Header */}
-      <div className="space-y-2 mb-4">
+      <div className="space-y-1.5 mb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[20px] font-semibold tracking-[-0.015em] text-[#1C1917]">
+          <h2 className="font-display text-[19px] font-semibold tracking-[-0.015em] text-[#1C1917]">
             Medication Conflict Map
           </h2>
 
@@ -112,17 +124,17 @@ export function OtcSafetyGraph({
             </span>
           </div>
         </div>
-        <p className="text-[13.5px] text-[#57534E]">
+        <p className="text-[13px] text-[#57534E]">
           Tap any everyday pharmacy medicine below to check if it is safe to take with your prescriptions.
         </p>
       </div>
 
       {/* What-If OTC Test Chips */}
-      <div className="mb-4 rounded-xl bg-[#F7F6F2] border border-[#E7E5E0] p-3">
-        <div className="text-[11px] font-semibold text-[#57534E] mb-2">
+      <div className="mb-3 rounded-xl bg-[#F7F6F2] border border-[#E7E5E0] p-2.5">
+        <div className="text-[11px] font-semibold text-[#57534E] mb-1.5">
           Check an everyday pharmacy medicine:
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {COMMON_OTC_CHIPS.map((chip) => {
             const isAdded = activeNamesLower.has(chip.name.toLowerCase());
             return (
@@ -131,13 +143,13 @@ export function OtcSafetyGraph({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onToggleOtc(chip.name, chip.dose, chip.frequency)}
-                className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
+                className={`min-h-[32px] inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold transition-all cursor-pointer border whitespace-nowrap ${
                   isAdded
                     ? "bg-[#0F766E] border-[#0F766E] text-white shadow-xs"
                     : "bg-white border-[#D6D3CD] text-[#1C1917] hover:border-[#0F766E] hover:text-[#0F766E]"
                 }`}
               >
-                {isAdded ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                {isAdded ? <X className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
                 <span>{chip.name}</span>
               </button>
             );
@@ -152,7 +164,7 @@ export function OtcSafetyGraph({
           <div className="grid grid-cols-1 gap-2.5">
             {([
               { label: "YOUR PRESCRIPTIONS", list: rxDrugs },
-              { label: "PHARMACY / OTC", list: otcDrugs },
+              { label: "OVER-THE-COUNTER (OTC)", list: otcDrugs },
             ] as const).map(
               (lane) =>
                 lane.list.length > 0 && (
@@ -313,10 +325,10 @@ export function OtcSafetyGraph({
           <rect x={466} y={16} width={212} height={height - 32} rx={16} fill="#FFFFFF" fillOpacity="0.92" stroke="#E7E5E0" strokeWidth="1" />
 
           <text x={128} y={39} textAnchor="middle" fill="#57534E" fontSize="10" fontWeight="700" letterSpacing="0.07em">
-            YOUR PRESCRIPTIONS
+            {leftLaneTitle}
           </text>
           <text x={572} y={39} textAnchor="middle" fill="#57534E" fontSize="10" fontWeight="700" letterSpacing="0.07em">
-            PHARMACY / OTC
+            {rightLaneTitle}
           </text>
 
           {/* Subtle safe baseline connectors when 0 alerts exist */}
@@ -380,16 +392,21 @@ export function OtcSafetyGraph({
               by = (1 - t) * left.y + t * right.y;
             }
 
+            const riskTag = getRiskMeta(primary.title, primary.type).shortTag.toUpperCase();
             const badgeLabel =
               groupAlerts.length > 1
-                ? "2x SAME + DANGER"
+                ? "2x RISK"
                 : primary.type === "DUPLICATE_INGREDIENT"
                 ? "DOUBLE DOSE"
                 : primary.type === "TIMING_CONFLICT"
                 ? "SPACE 4 HRS"
-                : "DO NOT MIX";
+                : riskTag && riskTag !== "SAFETY CHECK"
+                ? riskTag
+                : isCritical
+                ? "DO NOT MIX"
+                : "USE CAUTION";
 
-            const badgeWidth = Math.max(96, badgeLabel.length * 6.7 + 22);
+            const badgeWidth = Math.max(100, badgeLabel.length * 6.8 + 24);
 
             return (
               <g
@@ -421,8 +438,8 @@ export function OtcSafetyGraph({
                   </circle>
                 )}
                 {/* Crisp endpoint port dots */}
-                <circle cx={startPt.x} cy={startPt.y} r={4} fill={strokeHex} stroke="#FFFFFF" strokeWidth="1.5" />
-                <circle cx={endPt.x} cy={endPt.y} r={4} fill={strokeHex} stroke="#FFFFFF" strokeWidth="1.5" />
+                <circle cx={startPt.x} cy={startPt.y} r={3.5} fill="#FFFFFF" stroke={strokeHex} strokeWidth="2" />
+                <circle cx={endPt.x} cy={endPt.y} r={3.5} fill="#FFFFFF" stroke={strokeHex} strokeWidth="2" />
 
                 <g filter="url(#badge-shadow)">
                   <rect
@@ -467,11 +484,6 @@ export function OtcSafetyGraph({
               : isCaut
               ? "#FCD34D"
               : "#99F6E4";
-            const fillTint = isCrit
-              ? "#FFF5F5"
-              : isCaut
-              ? "#FFFDF5"
-              : "#FFFFFF";
 
             const isLiquid = drug.dose.toLowerCase().includes("ml");
             const shortLabel =

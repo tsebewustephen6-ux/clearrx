@@ -25,6 +25,12 @@ export interface ScheduleCopy {
   takenToday: string;
   askPharmacist: string;
   backToChecker: string;
+  itemSingular: string;
+  itemPlural: string;
+  qrHandoffTitle: string;
+  qrHandoffMeta: string;
+  expandLabel: string;
+  hideLabel: string;
   slots: Record<TimeSlot, { label: string; sublabel: string }>;
 }
 
@@ -54,6 +60,12 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     takenToday: "Taken Today",
     askPharmacist: "Ask Your Pharmacist",
     backToChecker: "Back to Safety Checker",
+    itemSingular: "item",
+    itemPlural: "items",
+    qrHandoffTitle: "QR Phone Handoff &",
+    qrHandoffMeta: "Scan on any phone",
+    expandLabel: "Expand",
+    hideLabel: "Hide",
     slots: {
       morning: { label: "Morning", sublabel: "When you wake up" },
       midday: { label: "Midday", sublabel: "Around lunch" },
@@ -86,6 +98,12 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     takenToday: "Tomada Hoy",
     askPharmacist: "Preguntas para su Farmacéutico",
     backToChecker: "Volver al Verificador",
+    itemSingular: "medicina",
+    itemPlural: "medicinas",
+    qrHandoffTitle: "Código QR y",
+    qrHandoffMeta: "Escanear en teléfono",
+    expandLabel: "Ver",
+    hideLabel: "Ocultar",
     slots: {
       morning: { label: "Mañana", sublabel: "Al despertar" },
       midday: { label: "Mediodía", sublabel: "Con el almuerzo" },
@@ -118,6 +136,12 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     takenToday: "Pris Aujourd'hui",
     askPharmacist: "Questions au Pharmacien",
     backToChecker: "Retour au Vérificateur",
+    itemSingular: "prise",
+    itemPlural: "prises",
+    qrHandoffTitle: "Transfert QR et",
+    qrHandoffMeta: "Scanner sur téléphone",
+    expandLabel: "Ouvrir",
+    hideLabel: "Masquer",
     slots: {
       morning: { label: "Matin", sublabel: "Au réveil" },
       midday: { label: "Midi", sublabel: "Au déjeuner" },
@@ -150,6 +174,12 @@ export const SCHEDULE_I18N: Record<ScheduleLang, ScheduleCopy> = {
     takenToday: "आज ली गई",
     askPharmacist: "फार्मासिस्ट से पूछने के प्रश्न",
     backToChecker: "सुरक्षा जाँच पर लौटें",
+    itemSingular: "दवा",
+    itemPlural: "दवाएँ",
+    qrHandoffTitle: "QR फ़ोन कार्ड और",
+    qrHandoffMeta: "किसी भी फ़ोन पर स्कैन करें",
+    expandLabel: "खोलें",
+    hideLabel: "छुपाएँ",
     slots: {
       morning: { label: "सुबह", sublabel: "जागने के बाद" },
       midday: { label: "दोपहर", sublabel: "दोपहर के भोजन के समय" },

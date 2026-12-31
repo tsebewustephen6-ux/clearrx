@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Baby,
@@ -21,8 +20,6 @@ import {
   Mic,
   MicOff,
   Plus,
-  ShieldAlert,
-  Sparkles,
   Trash2,
   User,
   Utensils,
@@ -78,6 +75,75 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
+const KNOWN_OTC_KEYWORDS = [
+  "ibuprofen",
+  "advil",
+  "motrin",
+  "naproxen",
+  "aleve",
+  "aspirin",
+  "excedrin",
+  "tylenol",
+  "acetaminophen",
+  "paracetamol",
+  "nyquil",
+  "dayquil",
+  "tums",
+  "calcium",
+  "iron",
+  "benadryl",
+  "diphenhydramine",
+  "omeprazole",
+  "pepto",
+  "mucinex",
+  "robitussin",
+  "sudafed",
+  "claritin",
+  "zyrtec",
+  "allegra",
+  "melatonin",
+  "vitamin",
+];
+
+function isKnownOtcName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return KNOWN_OTC_KEYWORDS.some((k) => lower.includes(k));
+}
+
+function computeMixSafetyScore(result: AnalysisResult): {
+  score: number;
+  label: string;
+  tone: "red" | "amber" | "teal";
+  breakdown: string;
+} {
+  const criticalCount = result.alerts.filter((a) => a.severity === "CRITICAL").length;
+  const cautionCount = result.alerts.filter((a) => a.severity === "CAUTION").length;
+
+  let score = 100 - criticalCount * 45 - cautionCount * 15;
+  if (criticalCount > 0) {
+    score = Math.min(score, 35);
+    score = Math.max(score, 5);
+  } else {
+    score = Math.max(score, 40);
+  }
+  score = Math.min(100, score);
+
+  const tone: "red" | "amber" | "teal" =
+    criticalCount > 0 ? "red" : cautionCount > 0 ? "amber" : "teal";
+  const label =
+    tone === "red" ? "High Risk Mix" : tone === "amber" ? "Use Caution" : "Safe Mix";
+
+  const parts: string[] = [];
+  if (criticalCount > 0) parts.push(`${criticalCount} critical`);
+  if (cautionCount > 0) parts.push(`${cautionCount} caution`);
+  const breakdown =
+    parts.length > 0
+      ? `Mix Safety Score: ${score}/100 (${parts.join(", ")})`
+      : "Mix Safety Score: 100/100 (no major conflicts found)";
+
+  return { score, label, tone, breakdown };
+}
+
 const STEP_ITEMS: { id: GuideStep; short: string; label: string }[] = [
   { id: 1, short: "Add", label: "Add Medicines" },
   { id: 2, short: "Check", label: "Safety Check" },
@@ -86,17 +152,16 @@ const STEP_ITEMS: { id: GuideStep; short: string; label: string }[] = [
 
 export function ClearRxWorkspace() {
   const [step, setStep] = useState<GuideStep>(1);
-  const [activeScenarioId, setActiveScenarioId] = useState<string>(PATIENT_SCENARIOS[0].id);
-  const [patientProfile, setPatientProfile] = useState<PatientProfile>(
-    PATIENT_SCENARIOS[0].patientProfile
-  );
-  const [medications, setMedications] = useState<MedicationInput[]>(
-    PATIENT_SCENARIOS[0].medications
-  );
+  const [activeScenarioId, setActiveScenarioId] = useState<string>("custom");
+  const [patientProfile, setPatientProfile] = useState<PatientProfile>("adult");
+  const [profileSelected, setProfileSelected] = useState<boolean>(false);
+  const [medications, setMedications] = useState<MedicationInput[]>([]);
+  const drugInputRef = useRef<HTMLInputElement | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
   const [expandedEvidence, setExpandedEvidence] = useState<boolean>(false);
+  const [expandedStep2Details, setExpandedStep2Details] = useState<boolean>(false);
   const [showNoteParser, setShowNoteParser] = useState<boolean>(false);
   const [clinicNote, setClinicNote] = useState<string>("");
   const [isParsingNote, setIsParsingNote] = useState<boolean>(false);
@@ -121,6 +186,7 @@ export function ClearRxWorkspace() {
     }
     if (profileParam === "adult" || profileParam === "pregnant" || profileParam === "child") {
       setPatientProfile(profileParam);
+      setProfileSelected(true);
     }
     if (modeParam === "patient") {
       setStep(3);
@@ -133,21 +199,12 @@ export function ClearRxWorkspace() {
         .slice(0, 12);
       if (parsed.length > 0) {
         setActiveScenarioId("custom");
+        setProfileSelected(true);
         setMedications(
           parsed.map((name, i) => ({
             id: `qr-${name.toLowerCase().replace(/\s+/g, "-")}-${i}`,
             rawName: name,
-            isOtc: [
-              "ibuprofen",
-              "aspirin",
-              "tylenol",
-              "nyquil",
-              "naproxen",
-              "tums",
-              "iron",
-              "calcium",
-              "benadryl",
-            ].some((k) => name.toLowerCase().includes(k)),
+            isOtc: isKnownOtcName(name),
           }))
         );
       }
@@ -196,9 +253,19 @@ export function ClearRxWorkspace() {
 
   const handleCopyCaregiverSummary = () => {
     if (!result || typeof navigator === "undefined" || !navigator.clipboard) return;
+    const safety = computeMixSafetyScore(result);
+    const profileLabel =
+      result.patientProfile === "pregnant"
+        ? "Pregnant"
+        : result.patientProfile === "child"
+        ? "Child"
+        : "Adult";
     const lines: string[] = [
       `ClearRx Medication Safety Summary (${result.overallSeverity})`,
-      `Active Meds: ${result.drugs.map((d) => `${d.normalizedName} (${d.dose})`).join(", ")}`,
+      `Checked For: ${profileLabel} | Mix Safety: ${safety.score}/100 (${safety.label})`,
+      `Active Meds: ${result.drugs
+        .map((d) => `${d.normalizedName} [${d.isOtc ? "OTC" : "Rx"}] (${d.dose})`)
+        .join(", ")}`,
     ];
     if (result.alerts.length > 0) {
       lines.push(
@@ -206,7 +273,17 @@ export function ClearRxWorkspace() {
         ...result.alerts.map((a) => `- [${a.severity}] ${a.title}: ${a.actionStep}`)
       );
     } else {
-      lines.push("No high-severity drug conflicts detected.");
+      lines.push("No major drug conflicts detected.");
+    }
+    const recalls = result.drugs.filter((d) => d.activeRecall);
+    if (recalls.length > 0) {
+      lines.push(
+        "Active FDA Recall Notices:",
+        ...recalls.map(
+          (r) =>
+            `- ${r.normalizedName} (${r.activeRecall?.classification}, ${r.activeRecall?.date}): ${r.activeRecall?.reason}`
+        )
+      );
     }
     lines.push("Disclaimer: Educational medication tool. Always confirm with a licensed pharmacist.");
     navigator.clipboard.writeText(lines.join("\n"));
@@ -244,11 +321,17 @@ export function ClearRxWorkspace() {
 
   const handleSelectProfile = (nextProfile: PatientProfile) => {
     setPatientProfile(nextProfile);
+    setProfileSelected(true);
     if (activeScenarioId !== "custom") {
       const sc = PATIENT_SCENARIOS.find((s) => s.id === activeScenarioId);
       if (sc && sc.patientProfile !== nextProfile) {
         setActiveScenarioId("custom");
       }
+    }
+    if (step === 1 && medications.length === 0) {
+      requestAnimationFrame(() => {
+        drugInputRef.current?.focus();
+      });
     }
   };
 
@@ -257,6 +340,8 @@ export function ClearRxWorkspace() {
     if (!sc) return;
     setActiveScenarioId(sc.id);
     setPatientProfile(sc.patientProfile);
+    setProfileSelected(true);
+    setResult(null);
     setMedications(sc.medications);
     setOcrStatus(null);
     if (jumpToResults) {
@@ -278,6 +363,7 @@ export function ClearRxWorkspace() {
       const data = await res.json();
       if (Array.isArray(data?.medications) && data.medications.length > 0) {
         setActiveScenarioId("custom");
+        setProfileSelected(true);
         if (data.detectedProfile) setPatientProfile(data.detectedProfile);
         setMedications(data.medications);
         setShowNoteParser(false);
@@ -331,13 +417,14 @@ export function ClearRxWorkspace() {
     const cleaned = newDrugName.trim();
     if (!cleaned) return;
     setActiveScenarioId("custom");
+    setProfileSelected(true);
     setMedications((prev) => [
       ...prev,
       {
         id: `med-${Date.now()}`,
         rawName: cleaned,
         dose: newDrugDose.trim() || undefined,
-        isOtc: false,
+        isOtc: isKnownOtcName(cleaned),
       },
     ]);
     setNewDrugName("");
@@ -439,6 +526,7 @@ export function ClearRxWorkspace() {
       const matched: MedicationInput[] = Array.isArray(data?.medications) ? data.medications : [];
 
       if (matched.length > 0) {
+        setProfileSelected(true);
         if (data.detectedProfile) setPatientProfile(data.detectedProfile);
 
         // If user is still on a preloaded demo scenario, start fresh with their scanned bottle.
@@ -486,6 +574,7 @@ export function ClearRxWorkspace() {
   const selectedAlert =
     result?.alerts.find((a) => a.id === selectedAlertId) ?? result?.alerts[0] ?? null;
   const criticalCount = result?.alerts.filter((a) => a.severity === "CRITICAL").length ?? 0;
+  const mixSafety = result ? computeMixSafetyScore(result) : null;
 
   return (
     <div
@@ -521,51 +610,117 @@ export function ClearRxWorkspace() {
         aria-label="ClearRx steps"
         className="bg-white/80 border-b border-[#E7E5E0] no-print"
       >
-        <div className="max-w-[1260px] mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-center sm:justify-start gap-1 sm:gap-2">
-          {STEP_ITEMS.map((item, idx) => {
-            const isActive = step === item.id;
-            const isDone = item.id < step && medications.length > 0;
-            const canClick = item.id === 1 || medications.length > 0;
+        <div className="max-w-[1260px] mx-auto px-3 sm:px-6 py-1.5 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-2">
+          {/* Left slot: Back button on Step 2 and Step 3 */}
+          <div className="hidden md:flex items-center justify-start">
+            {step === 2 && (
+              <button
+                type="button"
+                onClick={() => goToStep(1)}
+                className="min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3 py-1 text-[12.5px] font-semibold text-[#44403C] cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                Edit Medicines
+              </button>
+            )}
+            {step === 3 && (
+              <button
+                type="button"
+                onClick={() => goToStep(2)}
+                className="min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3 py-1 text-[12.5px] font-semibold text-[#44403C] cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                Safety Check
+              </button>
+            )}
+          </div>
 
-            return (
-              <React.Fragment key={item.id}>
-                <button
-                  type="button"
-                  disabled={!canClick}
-                  onClick={() => goToStep(item.id)}
-                  className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-[12.5px] sm:text-[13px] font-semibold transition-all whitespace-nowrap border ${
-                    isActive
-                      ? "bg-[#0F766E] border-[#0F766E] text-white shadow-xs cursor-pointer"
-                      : isDone
-                      ? "bg-[#F0FDFA] border-[#99F6E4] text-[#115E59] hover:border-[#0F766E] cursor-pointer"
-                      : canClick
-                      ? "bg-white border-[#E7E5E0] text-[#57534E] hover:border-[#0F766E] hover:text-[#1C1917] cursor-pointer"
-                      : "bg-[#FAF9F6] border-[#E7E5E0] text-[#A8A29E] cursor-not-allowed"
-                  }`}
-                >
-                  <span
-                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+          {/* Center slot: 3-Step Progress Pills (always centered) */}
+          <div className="flex items-center justify-center gap-1 sm:gap-2">
+            {STEP_ITEMS.map((item, idx) => {
+              const isActive = step === item.id;
+              const isDone = item.id < step && medications.length > 0;
+              const canClick = item.id === 1 || medications.length > 0;
+
+              return (
+                <React.Fragment key={item.id}>
+                  <button
+                    type="button"
+                    disabled={!canClick}
+                    onClick={() => goToStep(item.id)}
+                    className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-[12.5px] sm:text-[13px] font-semibold transition-all whitespace-nowrap border ${
                       isActive
-                        ? "bg-white/20 text-white"
+                        ? "bg-[#0F766E] border-[#0F766E] text-white shadow-xs cursor-pointer"
                         : isDone
-                        ? "bg-[#0F766E] text-white"
-                        : "bg-[#F5F4F0] text-[#57534E]"
+                        ? "bg-[#F0FDFA] border-[#99F6E4] text-[#115E59] hover:border-[#0F766E] cursor-pointer"
+                        : canClick
+                        ? "bg-white border-[#E7E5E0] text-[#57534E] hover:border-[#0F766E] hover:text-[#1C1917] cursor-pointer"
+                        : "bg-[#FAF9F6] border-[#E7E5E0] text-[#A8A29E] cursor-not-allowed"
                     }`}
                   >
-                    {isDone ? <Check className="h-3 w-3" /> : item.id}
-                  </span>
-                  <span className="sm:hidden">{item.short}</span>
-                  <span className="hidden sm:inline">{item.label}</span>
+                    <span
+                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                        isActive
+                          ? "bg-white/20 text-white"
+                          : isDone
+                          ? "bg-[#0F766E] text-white"
+                          : "bg-[#F5F4F0] text-[#57534E]"
+                      }`}
+                    >
+                      {isDone ? <Check className="h-3 w-3" /> : item.id}
+                    </span>
+                    <span className="sm:hidden">{item.short}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                  </button>
+                  {idx < STEP_ITEMS.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="h-[1px] w-2.5 sm:w-6 bg-[#D6D3CD] shrink-0"
+                    />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+
+          {/* Right slot: Copy Summary on desktop (and Back + Copy on mobile) */}
+          <div
+            className={
+              step === 2 || step === 3
+                ? "flex items-center justify-between md:justify-end gap-2"
+                : "hidden md:flex items-center justify-end"
+            }
+          >
+            {(step === 2 || step === 3) && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => goToStep(step === 2 ? 1 : 2)}
+                  className="md:hidden min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3 py-1 text-[12.5px] font-semibold text-[#44403C] cursor-pointer whitespace-nowrap"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                  {step === 2 ? "Edit Medicines" : "Safety Check"}
                 </button>
-                {idx < STEP_ITEMS.length - 1 && (
-                  <span
-                    aria-hidden="true"
-                    className="h-[1px] w-2.5 sm:w-6 bg-[#D6D3CD] shrink-0"
-                  />
-                )}
-              </React.Fragment>
-            );
-          })}
+                <button
+                  type="button"
+                  onClick={handleCopyCaregiverSummary}
+                  className="min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3 py-1 text-[12.5px] font-semibold text-[#44403C] cursor-pointer whitespace-nowrap"
+                >
+                  {copiedSummary ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                      Copy Summary
+                    </>
+                  )}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </nav>
 
@@ -573,7 +728,7 @@ export function ClearRxWorkspace() {
         className={`w-full max-w-[1260px] mx-auto px-4 sm:px-6 flex-1 flex flex-col justify-start ${
           step === 1
             ? "pt-4 lg:pt-[max(1rem,calc((100vh-765px)/2))] pb-4 gap-5"
-            : "py-5 sm:py-7 gap-6"
+            : "pt-5 sm:pt-6 pb-6 gap-4"
         }`}
       >
         {/* ===============================================================
@@ -583,12 +738,39 @@ export function ClearRxWorkspace() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch no-print">
             {/* Left Column: Focused 2-Input Setup Card */}
             <section className="lg:col-span-7 clinical-card rounded-[24px] p-5 sm:p-6 space-y-5 flex flex-col justify-between">
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {/* 1A. Who is this for? */}
-                <div className="space-y-2">
-                  <label className="block text-[12.5px] font-semibold text-[#57534E]">
-                    1. Who is this medicine check for?
-                  </label>
+                <div
+                  className={`rounded-2xl transition-all space-y-2.5 ${
+                    !profileSelected
+                      ? "bg-[#F0FDFA]/55 border border-[#99F6E4] p-3.5"
+                      : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1C1917]">
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                          profileSelected
+                            ? "bg-[#0F766E] text-white"
+                            : "bg-[#1C1917] text-white"
+                        }`}
+                      >
+                        {profileSelected ? <Check className="h-3 w-3" /> : "1"}
+                      </span>
+                      <span>Who is this medicine check for?</span>
+                    </label>
+                    {!profileSelected ? (
+                      <span className="inline-flex items-center rounded-full bg-[#0F766E] px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
+                        Start here
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2 py-0.5 text-[10.5px] font-semibold text-[#115E59] capitalize">
+                        <Check className="h-3 w-3" />
+                        {patientProfile}
+                      </span>
+                    )}
+                  </div>
                   <div className="grid grid-cols-3 gap-2">
                     {(
                       [
@@ -597,7 +779,7 @@ export function ClearRxWorkspace() {
                         { id: "child", label: "Child", hint: "Child safety", Icon: Baby },
                       ] as const
                     ).map(({ id, label, hint, Icon }) => {
-                      const active = patientProfile === id;
+                      const active = profileSelected && patientProfile === id;
                       return (
                         <button
                           key={id}
@@ -606,7 +788,7 @@ export function ClearRxWorkspace() {
                           className={`min-h-[70px] flex flex-col items-center justify-center gap-1 rounded-2xl border p-2.5 transition-all cursor-pointer text-center ${
                             active
                               ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59] ring-2 ring-[#0F766E]/15"
-                              : "bg-[#FAF9F6] border-[#E7E5E0] text-[#44403C] hover:border-[#0F766E]"
+                              : "bg-white border-[#E7E5E0] text-[#44403C] hover:border-[#0F766E]"
                           }`}
                         >
                           <Icon
@@ -623,14 +805,41 @@ export function ClearRxWorkspace() {
                 </div>
 
                 {/* 1B. Add or paste medicines */}
-                <div className="space-y-2.5">
+                <div
+                  className={`space-y-2.5 rounded-2xl transition-all ${
+                    !profileSelected && medications.length === 0
+                      ? "opacity-60 hover:opacity-100 focus-within:opacity-100 pt-1"
+                      : profileSelected && medications.length === 0
+                      ? "bg-[#F0FDFA]/45 border border-[#99F6E4] p-3.5"
+                      : ""
+                  }`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-[12.5px] font-semibold text-[#57534E]">
-                      2. What medicines are being taken?
+                    <label className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1C1917]">
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                          medications.length > 0
+                            ? "bg-[#0F766E] text-white"
+                            : profileSelected
+                            ? "bg-[#1C1917] text-white"
+                            : "bg-[#E7E5E0] text-[#57534E]"
+                        }`}
+                      >
+                        {medications.length > 0 ? <Check className="h-3 w-3" /> : "2"}
+                      </span>
+                      <span>What medicines are being taken?</span>
+                      {profileSelected && medications.length === 0 && (
+                        <span className="inline-flex items-center rounded-full bg-[#0F766E] px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                          Next
+                        </span>
+                      )}
                     </label>
                     <button
                       type="button"
-                      onClick={() => setShowNoteParser((v) => !v)}
+                      onClick={() => {
+                        setProfileSelected(true);
+                        setShowNoteParser((v) => !v);
+                      }}
                       className="min-h-[30px] inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
                     >
                       <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -690,15 +899,19 @@ export function ClearRxWorkspace() {
                     <div className="flex flex-col sm:flex-row gap-2 relative">
                       <div className="flex-1 relative">
                         <input
+                          ref={drugInputRef}
                           type="text"
                           value={newDrugName}
-                          onFocus={() => setShowSuggestions(true)}
+                          onFocus={() => {
+                            setProfileSelected(true);
+                            setShowSuggestions(true);
+                          }}
                           onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
                           onChange={(e) => {
                             setNewDrugName(e.target.value);
                             setShowSuggestions(true);
                           }}
-                          placeholder="Search medicine (e.g., Warfarin)"
+                          placeholder="Search medicine (e.g., Warfarin, Ibuprofen)"
                           className="w-full min-h-[42px] rounded-xl border border-[#D6D3CD] bg-white px-3.5 py-2 text-[14px] text-[#1C1917] placeholder:text-[#78716C] focus:outline-none focus:border-[#0F766E]"
                         />
                         {showSuggestions && suggestions.length > 0 && (
@@ -816,6 +1029,15 @@ export function ClearRxWorkspace() {
                             title={`Remove ${m.rawName}`}
                             className="min-h-[32px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D6D3CD] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#1C1917] hover:border-[#DC2626] hover:text-[#991B1B] transition-colors cursor-pointer"
                           >
+                            <span
+                              className={`rounded px-1.5 py-0.2 text-[10px] font-bold ${
+                                m.isOtc
+                                  ? "bg-[#F0FDFA] text-[#0F766E]"
+                                  : "bg-[#F5F4F0] text-[#57534E]"
+                              }`}
+                            >
+                              {m.isOtc ? "OTC" : "Rx"}
+                            </span>
                             <span>{m.rawName}</span>
                             {m.dose && (
                               <span className="text-[11px] font-medium text-[#78716C]">
@@ -835,18 +1057,23 @@ export function ClearRxWorkspace() {
               <div className="space-y-2 pt-1">
                 <button
                   type="button"
-                  disabled={medications.length === 0 || isLoading}
+                  disabled={medications.length === 0}
                   onClick={() => goToStep(2)}
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white px-6 py-2.5 text-[15px] font-semibold transition-colors cursor-pointer shadow-sm"
+                  className={`w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-45 disabled:cursor-not-allowed text-white px-6 py-2.5 text-[15px] font-semibold transition-all cursor-pointer shadow-sm ${
+                    medications.length > 0 ? "ring-4 ring-[#0F766E]/15" : ""
+                  }`}
                 >
-                  {isLoading ? (
+                  {medications.length > 0 ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                      Checking with FDA & NIH...
+                      <span>
+                        Check {medications.length}{" "}
+                        {medications.length === 1 ? "Medicine" : "Medicines"}
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
                     </>
                   ) : (
                     <>
-                      <span>Check My Medicines</span>
+                      <span>Add a medicine or tap an example to check</span>
                       <ArrowRight className="h-4 w-4 shrink-0" />
                     </>
                   )}
@@ -859,7 +1086,7 @@ export function ClearRxWorkspace() {
               </div>
             </section>
 
-            {/* Right Column: Editorial Welcome + 4 Instant Example Cards */}
+            {/* Right Column: Editorial Welcome + 4 Instant 1-Click Auto-Load Examples */}
             <aside className="lg:col-span-5 flex flex-col justify-between gap-4">
               <div className="flex items-center gap-3.5 px-1">
                 <img
@@ -879,11 +1106,18 @@ export function ClearRxWorkspace() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <div className="text-[12px] font-semibold text-[#78716C] px-1">
-                  Or tap a real example to load it:
+              <div className="rounded-[22px] bg-[#F5F4F0]/80 border border-[#E7E5E0] p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2 px-0.5">
+                  <div className="space-y-0.5">
+                    <div className="text-[12px] font-bold text-[#0F766E]">
+                      Quick Demo: 1-Click Auto-Load
+                    </div>
+                    <p className="text-[11.5px] text-[#57534E] leading-snug">
+                      Want to test fast? Tap any real case below to auto-fill profile &amp; medicines.
+                    </p>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 gap-2.5">
+                <div className="grid grid-cols-1 gap-2">
                   {PATIENT_SCENARIOS.map((sc) => {
                     const isSelected = activeScenarioId === sc.id;
                     const dotColor =
@@ -893,9 +1127,9 @@ export function ClearRxWorkspace() {
                         key={sc.id}
                         type="button"
                         onClick={() => handleLoadScenario(sc.id, false)}
-                        className={`min-h-[64px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all cursor-pointer group ${
+                        className={`min-h-[62px] flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer group ${
                           isSelected
-                            ? "bg-[#F0FDFA] border-[#0F766E] ring-2 ring-[#0F766E]/12"
+                            ? "bg-[#F0FDFA] border-[#0F766E] ring-2 ring-[#0F766E]/15"
                             : "bg-white border-[#E7E5E0] hover:border-[#0F766E]"
                         }`}
                       >
@@ -906,7 +1140,25 @@ export function ClearRxWorkspace() {
                           </div>
                           <p className="text-[11.5px] text-[#78716C] leading-snug">{sc.subtitle}</p>
                         </div>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-[#A8A29E] group-hover:text-[#0F766E] transition-transform group-hover:translate-x-0.5" />
+                        <span
+                          className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            isSelected
+                              ? "bg-[#0F766E] text-white"
+                              : "bg-[#FAF9F6] border border-[#E7E5E0] text-[#57534E] group-hover:border-[#0F766E] group-hover:text-[#0F766E]"
+                          }`}
+                        >
+                          {isSelected ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Loaded
+                            </>
+                          ) : (
+                            <>
+                              Auto-load
+                              <ArrowRight className="h-3 w-3" />
+                            </>
+                          )}
+                        </span>
                       </button>
                     );
                   })}
@@ -920,71 +1172,7 @@ export function ClearRxWorkspace() {
             STEP 2: FOCUSED SAFETY CHECK (Verdict + Map + Next Steps)
            =============================================================== */}
         {step === 2 && (
-          <div className="space-y-5">
-            {/* Back + Live Profile Switcher + Share Button */}
-            <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => goToStep(1)}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-1.5 text-[13px] font-semibold text-[#44403C] cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 shrink-0" />
-                  Edit Medicines
-                </button>
-
-                <div
-                  aria-label="Switch patient profile"
-                  className="inline-flex items-center rounded-full bg-[#F5F4F0] p-1 border border-[#E7E5E0]"
-                >
-                  {(
-                    [
-                      { id: "adult", label: "Adult", Icon: User },
-                      { id: "pregnant", label: "Pregnant", Icon: Baby },
-                      { id: "child", label: "Child", Icon: Baby },
-                    ] as const
-                  ).map(({ id, label, Icon }) => {
-                    const active = patientProfile === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => handleSelectProfile(id)}
-                        className={`min-h-[32px] inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3 py-1 text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                          active
-                            ? id === "adult"
-                              ? "bg-white text-[#1C1917] shadow-2xs"
-                              : "bg-[#0F766E] text-white shadow-2xs"
-                            : "text-[#57534E] hover:text-[#1C1917]"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleCopyCaregiverSummary}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-1.5 text-[13px] font-semibold text-[#44403C] cursor-pointer"
-              >
-                {copiedSummary ? (
-                  <>
-                    <Check className="h-4 w-4 shrink-0 text-[#0F766E]" />
-                    Copied Summary
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4 shrink-0 text-[#0F766E]" />
-                    Share With Family
-                  </>
-                )}
-              </button>
-            </div>
-
+          <div className="space-y-4 sm:space-y-5">
             {isLoading && !result ? (
               <div className="clinical-card rounded-[24px] p-10 text-center space-y-2">
                 <Loader2 className="h-7 w-7 animate-spin text-[#0F766E] mx-auto" />
@@ -995,7 +1183,7 @@ export function ClearRxWorkspace() {
             ) : result ? (
               <>
                 <section
-                  className={`rounded-[24px] border p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                  className={`rounded-[20px] border p-3.5 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 ${
                     result.overallSeverity === "CRITICAL"
                       ? "bg-[#FEF2F2] border-[#FECACA]"
                       : result.overallSeverity === "CAUTION"
@@ -1003,27 +1191,72 @@ export function ClearRxWorkspace() {
                       : "bg-[#F0FDFA] border-[#99F6E4]"
                   }`}
                 >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <span
-                      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white ${
-                        result.overallSeverity === "CRITICAL"
-                          ? "bg-[#DC2626]"
-                          : result.overallSeverity === "CAUTION"
-                          ? "bg-[#D97706]"
-                          : "bg-[#0F766E]"
-                      }`}
-                    >
-                      {result.overallSeverity === "CRITICAL" ? (
-                        <ShieldAlert className="h-6 w-6" />
-                      ) : result.overallSeverity === "CAUTION" ? (
-                        <AlertTriangle className="h-6 w-6" />
-                      ) : (
-                        <CheckCircle2 className="h-6 w-6" />
-                      )}
-                    </span>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {mixSafety && (
+                      <div
+                        title={mixSafety.breakdown}
+                        className="relative h-[58px] w-[58px] shrink-0 flex items-center justify-center rounded-full bg-white shadow-xs"
+                      >
+                        <svg
+                          viewBox="0 0 64 64"
+                          className="h-[58px] w-[58px] -rotate-90"
+                          role="img"
+                          aria-label={mixSafety.breakdown}
+                        >
+                          <circle
+                            cx="32"
+                            cy="32"
+                            r="26"
+                            fill="none"
+                            stroke={
+                              mixSafety.tone === "red"
+                                ? "#FEE2E2"
+                                : mixSafety.tone === "amber"
+                                ? "#FEF3C7"
+                                : "#CCFBF1"
+                            }
+                            strokeWidth="6"
+                          />
+                          <circle
+                            cx="32"
+                            cy="32"
+                            r="26"
+                            fill="none"
+                            stroke={
+                              mixSafety.tone === "red"
+                                ? "#DC2626"
+                                : mixSafety.tone === "amber"
+                                ? "#D97706"
+                                : "#0F766E"
+                            }
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                            strokeDasharray={2 * Math.PI * 26}
+                            strokeDashoffset={2 * Math.PI * 26 * (1 - mixSafety.score / 100)}
+                            className="transition-all duration-700 ease-out"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+                          <span
+                            className={`text-[15px] font-bold tracking-tight ${
+                              mixSafety.tone === "red"
+                                ? "text-[#991B1B]"
+                                : mixSafety.tone === "amber"
+                                ? "text-[#92400E]"
+                                : "text-[#115E59]"
+                            }`}
+                          >
+                            {mixSafety.score}
+                          </span>
+                          <span className="text-[8.5px] font-semibold text-[#78716C] mt-0.5">
+                            / 100
+                          </span>
+                        </div>
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <h1
-                        className={`font-display text-[22px] sm:text-[26px] font-semibold leading-tight ${
+                        className={`font-display text-[20px] sm:text-[23px] font-semibold leading-tight ${
                           result.overallSeverity === "CRITICAL"
                             ? "text-[#991B1B]"
                             : result.overallSeverity === "CAUTION"
@@ -1041,7 +1274,7 @@ export function ClearRxWorkspace() {
                             } to review.`
                           : "Looks clear. No major conflicts found."}
                       </h1>
-                      <p className="text-[13.5px] sm:text-[14px] text-[#44403C] mt-1 leading-relaxed">
+                      <p className="text-[13px] text-[#44403C] mt-0.5 leading-snug">
                         {activeScenario?.patientContext ??
                           `Checked ${result.drugs.length} medicine(s) for ${result.patientProfile} safety with live FDA & NIH data.`}
                       </p>
@@ -1051,16 +1284,15 @@ export function ClearRxWorkspace() {
                   <button
                     type="button"
                     onClick={() => goToStep(3)}
-                    className="min-h-[50px] w-full md:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white px-6 py-3 text-[15px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                    className="min-h-[44px] w-full md:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white px-5 py-2.5 text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
                   >
-                    <Sparkles className="h-4 w-4 shrink-0" />
                     <span>Build My Daily Card</span>
                     <ArrowRight className="h-4 w-4 shrink-0" />
                   </button>
                 </section>
 
                 {/* Core 12-Col Bento: Conflict Map + Safety Guidance */}
-                <div className="grid gap-5 lg:grid-cols-12 items-start">
+                <div className="grid gap-4 lg:grid-cols-12 items-start">
                   <div className="lg:col-span-7">
                     <OtcSafetyGraph
                       drugs={result.drugs}
@@ -1073,9 +1305,9 @@ export function ClearRxWorkspace() {
                     />
                   </div>
 
-                  <div className="lg:col-span-5 space-y-4">
-                    <div className="clinical-card rounded-2xl p-5">
-                      <div className="flex items-center justify-between gap-2 mb-3.5">
+                  <div className="lg:col-span-5">
+                    <div className="clinical-card rounded-2xl p-4 sm:p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
                         <h2 className="font-display text-[19px] font-semibold text-[#1C1917]">
                           Safety Guidance
                         </h2>
@@ -1099,7 +1331,7 @@ export function ClearRxWorkspace() {
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-3">
+                        <div className="space-y-2.5 lg:max-h-[410px] lg:overflow-y-auto lg:pr-1">
                           {result.alerts.map((alert) => {
                             const isSelected = selectedAlert?.id === alert.id;
                             const isCrit = alert.severity === "CRITICAL";
@@ -1121,7 +1353,7 @@ export function ClearRxWorkspace() {
                                     : "border-[#E7E5E0] hover:border-[#D6D3CD]"
                                 }`}
                               >
-                                <div className="p-4 space-y-3">
+                                <div className="p-3.5 space-y-2">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <span className="inline-flex items-center gap-1 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] pr-1.5 p-0.5">
                                       <MedicineFormIcon
@@ -1161,7 +1393,7 @@ export function ClearRxWorkspace() {
                                     <span className="inline-flex items-center gap-1 shrink-0">
                                       <ArrowRight className="h-3 w-3 text-[#A8A29E] shrink-0" />
                                       <span
-                                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10.5px] font-bold ${
+                                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
                                           isCrit
                                             ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
                                             : "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
@@ -1174,17 +1406,17 @@ export function ClearRxWorkspace() {
                                   </div>
 
                                   <div>
-                                    <h3 className="font-display text-[15.5px] font-semibold text-[#1C1917] leading-snug">
+                                    <h3 className="font-display text-[15px] font-semibold text-[#1C1917] leading-snug">
                                       {alert.title}
                                     </h3>
-                                    <p className="text-[13px] text-[#57534E] mt-1 leading-relaxed">
+                                    <p className="text-[12.5px] text-[#57534E] mt-0.5 leading-snug">
                                       {alert.plainExplanation}
                                     </p>
                                   </div>
                                 </div>
 
-                                <div className="bg-[#FAF9F6] border-t border-[#E7E5E0] px-4 py-2.5 space-y-1.5">
-                                  <p className="text-[12.5px] text-[#1C1917] leading-snug">
+                                <div className="bg-[#FAF9F6] border-t border-[#E7E5E0] px-3.5 py-2 space-y-1">
+                                  <p className="text-[12px] text-[#1C1917] leading-snug">
                                     <span className="font-semibold">Next step: </span>
                                     <span className="text-[#44403C]">{alert.actionStep}</span>
                                   </p>
@@ -1192,11 +1424,11 @@ export function ClearRxWorkspace() {
                                     onClick={(e) => e.stopPropagation()}
                                     className="group"
                                   >
-                                    <summary className="min-h-[34px] text-[12px] font-semibold text-[#0F766E] cursor-pointer list-none inline-flex items-center gap-1 hover:underline">
+                                    <summary className="min-h-[28px] text-[11.5px] font-semibold text-[#0F766E] cursor-pointer list-none inline-flex items-center gap-1 hover:underline">
                                       Official FDA note
                                       <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180" />
                                     </summary>
-                                    <p className="mt-1.5 text-[11.5px] text-[#57534E] leading-relaxed">
+                                    <p className="mt-1 text-[11.5px] text-[#57534E] leading-relaxed">
                                       {alert.fdaCitation}
                                     </p>
                                   </details>
@@ -1206,185 +1438,224 @@ export function ClearRxWorkspace() {
                           })}
                         </div>
                       )}
-                    </div>
 
-                    <div className="clinical-card rounded-2xl p-5">
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <h3 className="font-display text-[17px] font-semibold text-[#1C1917]">
-                          Questions to Ask Your Pharmacist
-                        </h3>
-                        <button
-                          type="button"
-                          onClick={() => goToStep(3)}
-                          className="min-h-[36px] inline-flex items-center text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                      {mixSafety && (
+                        <div
+                          title={mixSafety.breakdown}
+                          className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px] ${
+                            mixSafety.tone === "red"
+                              ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+                              : mixSafety.tone === "amber"
+                              ? "bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]"
+                              : "bg-[#F0FDFA] border-[#99F6E4] text-[#115E59]"
+                          }`}
                         >
-                          Open card →
-                        </button>
-                      </div>
-                      <ol className="space-y-2 list-decimal list-inside text-[13px] text-[#44403C] leading-relaxed">
-                        {result.pharmacistQuestions.map((q, idx) => (
-                          <li key={idx}>{q}</li>
-                        ))}
-                      </ol>
+                          <span className="font-semibold">
+                            Mix Safety: {mixSafety.score}% · {mixSafety.label}
+                          </span>
+                          <span className="text-[11px] opacity-85 whitespace-nowrap">
+                            {result.alerts.length === 0
+                              ? "0 conflicts"
+                              : `${result.alerts.length} alert${result.alerts.length === 1 ? "" : "s"}`}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                {/* Plain-Language Medicine Breakdown & Official FDA Recalls */}
-                <section className="clinical-card rounded-2xl p-5 sm:p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                    <div>
-                      <h2 className="font-display text-[20px] font-semibold text-[#1C1917]">
-                        Your Medicines in Plain English
-                      </h2>
-                      <p className="text-[13px] text-[#57534E]">
-                        Active ingredients, food tips, and live FDA recall checks for every item.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {result.drugs.map((drug) => {
-                      const form = detectMedicineForm(drug.normalizedName, drug.dose, drug.isOtc);
-                      const purpose = getPurposeMeta(drug.drugClass, drug.activeIngredients);
-                      const PurposeIcon = purpose.Icon;
-                      const hasCritical = result.alerts.some(
-                        (a) => a.severity === "CRITICAL" && a.drugIds.includes(drug.id)
-                      );
-
-                      return (
-                        <div
-                          key={drug.id}
-                          className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-4 flex flex-col justify-between gap-3"
-                        >
-                          <div className="space-y-3">
-                            <div className="flex items-start gap-3">
-                              <MedicineFormIcon
-                                form={form}
-                                tone={hasCritical ? "red" : "teal"}
-                                size="md"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="text-[15px] font-bold text-[#1C1917] leading-snug truncate">
-                                    {drug.normalizedName}
-                                  </div>
-                                  <span className="shrink-0 rounded-lg bg-white border border-[#E7E5E0] px-2 py-0.5 text-[11.5px] font-semibold text-[#1C1917]">
-                                    {drug.dose}
-                                  </span>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                  <span
-                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${purpose.bg} ${purpose.color}`}
-                                  >
-                                    <PurposeIcon className="h-3 w-3" />
-                                    {purpose.label}
-                                  </span>
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-white border border-[#E7E5E0] px-2 py-0.5 text-[11px] font-medium text-[#57534E]">
-                                    <Clock className="h-3 w-3 text-[#78716C]" />
-                                    {drug.plainFrequency}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap gap-1.5">
-                              {drug.activeIngredients.map((ing) => (
-                                <span
-                                  key={ing}
-                                  className="rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59] capitalize"
-                                >
-                                  {ing}
-                                </span>
-                              ))}
-                              {drug.foodNutrientNote && (
-                                <span
-                                  title={drug.foodNutrientNote.tip}
-                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
-                                    drug.foodNutrientNote.tone === "red"
-                                      ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
-                                      : drug.foodNutrientNote.tone === "amber"
-                                      ? "bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]"
-                                      : "bg-white border-[#E7E5E0] text-[#44403C]"
-                                  }`}
-                                >
-                                  <Utensils className="h-2.5 w-2.5" />
-                                  {drug.foodNutrientNote.badge}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {drug.activeRecall && (
-                            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[11.5px] text-[#991B1B]">
-                              <div className="flex items-center justify-between gap-2 font-bold">
-                                <span>Active FDA Recall ({drug.activeRecall.classification})</span>
-                                <span className="font-medium text-[#7F1D1D]">
-                                  {drug.activeRecall.date}
-                                </span>
-                              </div>
-                              <p className="mt-1 text-[#7F1D1D] leading-snug line-clamp-2">
-                                {drug.activeRecall.reason}
-                              </p>
-                              <a
-                                href={drug.activeRecall.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="min-h-[32px] inline-flex items-center gap-1 mt-1 font-semibold text-[#991B1B] underline"
-                              >
-                                FDA Enforcement Notice <ExternalLink className="h-3 w-3 shrink-0" />
-                              </a>
-                            </div>
-                          )}
-
-                          {(drug.fdaWarnings.boxedWarning ||
-                            drug.fdaWarnings.interactionsSnippet) && (
-                            <details className="rounded-xl bg-white border border-[#E7E5E0] px-3 py-1.5 text-[12px] text-[#57534E] group">
-                              <summary className="min-h-[34px] cursor-pointer list-none flex items-center justify-between gap-2 font-semibold text-[12px] text-[#1C1917]">
-                                <span>Official FDA warning</span>
-                                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#78716C] transition-transform group-open:rotate-180" />
-                              </summary>
-                              <p className="mt-2 leading-relaxed">
-                                {drug.fdaWarnings.boxedWarning ??
-                                  drug.fdaWarnings.interactionsSnippet}
-                              </p>
-                              {drug.fdaWarnings.sourceUrl && (
-                                <a
-                                  href={drug.fdaWarnings.sourceUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 mt-1.5 text-[#0F766E] font-semibold hover:underline"
-                                >
-                                  View FDA Label <ExternalLink className="h-3 w-3" />
-                                </a>
-                              )}
-                            </details>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* Bottom Guided Next Step Banner */}
-                <div className="clinical-card rounded-[24px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
-                  <div>
-                    <h3 className="font-display text-[19px] font-semibold text-[#1C1917]">
-                      Ready to make this effortless to follow?
-                    </h3>
-                    <p className="text-[13.5px] text-[#57534E] mt-0.5">
-                      Turn this list into a big-print daily schedule with audio read-aloud, phone alarms, and a QR fridge card.
-                    </p>
-                  </div>
+                {/* Expandable Details Drawer: Pharmacist Questions, Plain-English Medicines & FDA Recalls */}
+                <section className="clinical-card rounded-2xl overflow-hidden no-print">
                   <button
                     type="button"
-                    onClick={() => goToStep(3)}
-                    className="min-h-[50px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] text-white px-6 py-3 text-[15px] font-semibold cursor-pointer whitespace-nowrap"
+                    onClick={() => setExpandedStep2Details((v) => !v)}
+                    className="w-full min-h-[48px] px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
                   >
-                    <span>Build My Daily Card</span>
-                    <ArrowRight className="h-4 w-4 shrink-0" />
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <BookOpen className="h-4 w-4 text-[#0F766E] shrink-0" />
+                      <span className="font-display text-[15px] font-semibold text-[#1C1917]">
+                        Pharmacist Questions, Plain-English Medicines &amp; FDA Recalls
+                      </span>
+                      <span className="text-[12px] text-[#78716C]">
+                        {result.pharmacistQuestions.length} questions · {result.drugs.length} medicines
+                      </span>
+                      {result.drugs.some((d) => d.activeRecall) && (
+                        <span className="rounded-full bg-[#FEF2F2] border border-[#FECACA] px-2 py-0.5 text-[11px] font-bold text-[#991B1B]">
+                          Active FDA Recall
+                        </span>
+                      )}
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F766E] shrink-0">
+                      <span className="hidden sm:inline">
+                        {expandedStep2Details ? "Hide details" : "Expand"}
+                      </span>
+                      {expandedStep2Details ? (
+                        <ChevronUp className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 shrink-0" />
+                      )}
+                    </span>
                   </button>
-                </div>
+
+                  {expandedStep2Details && (
+                    <div className="border-t border-[#E7E5E0] p-4 sm:p-5 space-y-5 bg-[#FAF9F6]/60">
+                      {/* Pharmacist Questions */}
+                      <div className="rounded-2xl bg-white border border-[#E7E5E0] p-4 sm:p-5">
+                        <div className="flex items-center justify-between gap-2 mb-2.5">
+                          <h3 className="font-display text-[17px] font-semibold text-[#1C1917]">
+                            Questions to Ask Your Pharmacist
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => goToStep(3)}
+                            className="min-h-[34px] inline-flex items-center text-[12.5px] font-semibold text-[#0F766E] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            Open Daily Card →
+                          </button>
+                        </div>
+                        <ol className="space-y-1.5 list-decimal list-inside text-[13px] text-[#44403C] leading-relaxed">
+                          {result.pharmacistQuestions.map((q, idx) => (
+                            <li key={idx}>{q}</li>
+                          ))}
+                        </ol>
+                      </div>
+
+                      {/* Plain-Language Medicine Breakdown & Official FDA Recalls */}
+                      <div className="space-y-3">
+                        <div>
+                          <h2 className="font-display text-[18px] font-semibold text-[#1C1917]">
+                            Your Medicines in Plain English
+                          </h2>
+                          <p className="text-[12.5px] text-[#57534E]">
+                            Active ingredients, food tips, and live FDA recall checks for every item.
+                          </p>
+                        </div>
+
+                        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                          {result.drugs.map((drug) => {
+                            const form = detectMedicineForm(drug.normalizedName, drug.dose, drug.isOtc);
+                            const purpose = getPurposeMeta(drug.drugClass, drug.activeIngredients);
+                            const PurposeIcon = purpose.Icon;
+                            const hasCritical = result.alerts.some(
+                              (a) => a.severity === "CRITICAL" && a.drugIds.includes(drug.id)
+                            );
+
+                            return (
+                              <div
+                                key={drug.id}
+                                className="rounded-2xl border border-[#E7E5E0] bg-white p-4 flex flex-col justify-between gap-3"
+                              >
+                                <div className="space-y-3">
+                                  <div className="flex items-start gap-3">
+                                    <MedicineFormIcon
+                                      form={form}
+                                      tone={hasCritical ? "red" : "teal"}
+                                      size="md"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div className="text-[15px] font-bold text-[#1C1917] leading-snug truncate">
+                                          {drug.normalizedName}
+                                        </div>
+                                        <span className="shrink-0 rounded-lg bg-[#FAF9F6] border border-[#E7E5E0] px-2 py-0.5 text-[11.5px] font-semibold text-[#1C1917]">
+                                          {drug.dose}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                        <span
+                                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${purpose.bg} ${purpose.color}`}
+                                        >
+                                          <PurposeIcon className="h-3 w-3" />
+                                          {purpose.label}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF9F6] border border-[#E7E5E0] px-2 py-0.5 text-[11px] font-medium text-[#57534E]">
+                                          <Clock className="h-3 w-3 text-[#78716C]" />
+                                          {drug.plainFrequency}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {drug.activeIngredients.map((ing) => (
+                                      <span
+                                        key={ing}
+                                        className="rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59] capitalize"
+                                      >
+                                        {ing}
+                                      </span>
+                                    ))}
+                                    {drug.foodNutrientNote && (
+                                      <span
+                                        title={drug.foodNutrientNote.tip}
+                                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                                          drug.foodNutrientNote.tone === "red"
+                                            ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+                                            : drug.foodNutrientNote.tone === "amber"
+                                            ? "bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]"
+                                            : "bg-[#FAF9F6] border-[#E7E5E0] text-[#44403C]"
+                                        }`}
+                                      >
+                                        <Utensils className="h-2.5 w-2.5" />
+                                        {drug.foodNutrientNote.badge}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {drug.activeRecall && (
+                                  <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[11.5px] text-[#991B1B]">
+                                    <div className="flex items-center justify-between gap-2 font-bold">
+                                      <span>Active FDA Recall ({drug.activeRecall.classification})</span>
+                                      <span className="font-medium text-[#7F1D1D]">
+                                        {drug.activeRecall.date}
+                                      </span>
+                                    </div>
+                                    <p className="mt-1 text-[#7F1D1D] leading-snug line-clamp-2">
+                                      {drug.activeRecall.reason}
+                                    </p>
+                                    <a
+                                      href={drug.activeRecall.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="min-h-[32px] inline-flex items-center gap-1 mt-1 font-semibold text-[#991B1B] underline"
+                                    >
+                                      FDA Enforcement Notice <ExternalLink className="h-3 w-3 shrink-0" />
+                                    </a>
+                                  </div>
+                                )}
+
+                                {(drug.fdaWarnings.boxedWarning ||
+                                  drug.fdaWarnings.interactionsSnippet) && (
+                                  <details className="rounded-xl bg-[#FAF9F6] border border-[#E7E5E0] px-3 py-1.5 text-[12px] text-[#57534E] group">
+                                    <summary className="min-h-[34px] cursor-pointer list-none flex items-center justify-between gap-2 font-semibold text-[12px] text-[#1C1917]">
+                                      <span>Official FDA warning</span>
+                                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#78716C] transition-transform group-open:rotate-180" />
+                                    </summary>
+                                    <p className="mt-2 leading-relaxed">
+                                      {drug.fdaWarnings.boxedWarning ??
+                                        drug.fdaWarnings.interactionsSnippet}
+                                    </p>
+                                    {drug.fdaWarnings.sourceUrl && (
+                                      <a
+                                        href={drug.fdaWarnings.sourceUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 mt-1.5 text-[#0F766E] font-semibold hover:underline"
+                                      >
+                                        View FDA Label <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    )}
+                                  </details>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </section>
               </>
             ) : (
               <div className="clinical-card rounded-[24px] p-8 text-center space-y-3">
@@ -1408,45 +1679,7 @@ export function ClearRxWorkspace() {
             STEP 3: SIMPLE TAKE-HOME CARD (Schedule, Audio, Alarms, QR)
            =============================================================== */}
         {step === 3 && result && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => goToStep(2)}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-1.5 text-[13px] font-semibold text-[#44403C] cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 shrink-0" />
-                  Safety Answer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => goToStep(1)}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-1.5 text-[13px] font-semibold text-[#44403C] cursor-pointer"
-                >
-                  Edit Medicines
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleCopyCaregiverSummary}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-1.5 text-[13px] font-semibold text-[#44403C] cursor-pointer"
-              >
-                {copiedSummary ? (
-                  <>
-                    <Check className="h-4 w-4 shrink-0 text-[#0F766E]" />
-                    Copied Summary
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4 shrink-0 text-[#0F766E]" />
-                    Share With Family
-                  </>
-                )}
-              </button>
-            </div>
-
+          <div className="space-y-4">
             <PatientPictogramView
               result={result}
               initialLang={initialScheduleLang}
@@ -1469,7 +1702,7 @@ export function ClearRxWorkspace() {
                   How ClearRx Works, Medical Sources & Testing
                 </span>
                 <span className="text-[11.5px] text-[#78716C]">
-                  WHO, CDC, NIH & OpenFDA · 75/75 verified
+                  WHO, CDC, NIH & OpenFDA · 77/77 verified
                 </span>
               </div>
             </div>
@@ -1520,7 +1753,7 @@ export function ClearRxWorkspace() {
                     </p>
                   </div>
                   <span className="whitespace-nowrap rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59]">
-                    75/75 Safety Cases Verified
+                    77/77 Safety Cases Verified
                   </span>
                 </div>
 

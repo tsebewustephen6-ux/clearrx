@@ -35,15 +35,16 @@ Instead of dumping charts and warnings onto one crowded dashboard, ClearRx walks
 ---
 
 ## Automated Clinical Safety Benchmark
-ClearRx includes a reproducible **75-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
+ClearRx includes a reproducible **77-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
 - **50 curated adult clinical scenarios** (bleeding conflicts, hidden duplicate Acetaminophen/NSAIDs, serotonin syndrome, hyperkalemia, rhabdomyolysis, absorption-blocking timing conflicts, and 10 safe multi-drug regimens)
 - **11 pregnancy and pediatric safety tests** + **3 dynamic OpenFDA `pregnancy`/`pediatric_use` scanning tests**
+- **2 multilingual localization tests** (verifying ES, FR, and HI translations across all 15 adult rules, 9 pregnancy/pediatric rules, duplicate Acetaminophen alerts, risk tags, and pharmacist questions)
 - **Escalate-only severity monotonicity**, **4-hour Levothyroxine/Calcium auto-spacing**, **Tier-2 Dynamic OpenFDA Cross-Label matching**, **food/nutrient notes**, **RFC-5545 `.ics` alarm export**
 - **6 messy note & dynamic NIH RxTerms discovery tests** (verifying live discovery of non-curated drugs like Azithromycin, Furosemide, Prednisone, and Gabapentin, multi-brand OTCs, offline fallback, and rejection of bottle boilerplate)
 
 ```bash
 npm test
-# tests/safety-benchmark.test.ts (75 tests): 100% critical recall, 0 false positives
+# tests/safety-benchmark.test.ts (77 tests): 100% critical recall, 0 false positives
 ```
 
 ---
@@ -60,7 +61,7 @@ npm test
 ## Run Locally
 ```bash
 npm install
-npm test        # Run the 75-test clinical safety benchmark
+npm test        # Run the 77-test clinical safety benchmark
 npm run dev     # Launch at http://localhost:3000
 ```
 

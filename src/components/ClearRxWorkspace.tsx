@@ -881,18 +881,23 @@ export function ClearRxWorkspace() {
 
               <div className="space-y-2">
                 <div className="text-[12px] font-semibold text-[#78716C] px-1">
-                  Or tap a real example to jump straight to the answer:
+                  Or tap a real example to load it:
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
                   {PATIENT_SCENARIOS.map((sc) => {
+                    const isSelected = activeScenarioId === sc.id;
                     const dotColor =
                       sc.badgeTone === "critical" ? "bg-[#DC2626]" : "bg-[#D97706]";
                     return (
                       <button
                         key={sc.id}
                         type="button"
-                        onClick={() => handleLoadScenario(sc.id, true)}
-                        className="min-h-[64px] flex items-center justify-between gap-3 rounded-2xl bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-4 py-3 text-left transition-all cursor-pointer group"
+                        onClick={() => handleLoadScenario(sc.id, false)}
+                        className={`min-h-[64px] flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all cursor-pointer group ${
+                          isSelected
+                            ? "bg-[#F0FDFA] border-[#0F766E] ring-2 ring-[#0F766E]/12"
+                            : "bg-white border-[#E7E5E0] hover:border-[#0F766E]"
+                        }`}
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#1C1917] group-hover:text-[#0F766E]">

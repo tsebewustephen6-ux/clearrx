@@ -567,9 +567,11 @@ export function runDeterministicSafetyFloor(
     }
   }
 
-  // 4. Profile-Specific Safety Floor (Track 04: Pregnancy & Pediatric Safety)
+  // 4. Profile-Specific Safety Floor (Track 04: Tier 1 Curated + Tier 2 Live OpenFDA Pregnancy/Pediatric Scan)
   if (patientProfile !== "adult") {
     for (const drug of drugs) {
+      let matchedTier1Profile = false;
+
       for (const rule of PROFILE_SAFETY_RULES) {
         if (rule.profile !== patientProfile) continue;
         const hit = drug.activeIngredients.find((ing) => rule.ingredients.includes(ing));
@@ -578,6 +580,7 @@ export function runDeterministicSafetyFloor(
         const key = `profile-${rule.id}-${drug.id}`;
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
+        matchedTier1Profile = true;
 
         overallSeverity = escalateSeverity(overallSeverity, rule.severity);
         alerts.push({
@@ -597,6 +600,35 @@ export function runDeterministicSafetyFloor(
           fdaCitation: rule.fdaCitation,
           source: "DETERMINISTIC_SAFETY_FLOOR",
         });
+      }
+
+      // Tier 2 Dynamic OpenFDA Pregnancy / Pediatric Label Scanner for drugs outside Tier 1
+      if (!matchedTier1Profile) {
+        const dynamicHit = scanOpenFdaProfileSection(drug, patientProfile);
+        if (dynamicHit) {
+          const key = `openfda-profile-${patientProfile}-${drug.id}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            overallSeverity = escalateSeverity(overallSeverity, dynamicHit.severity);
+            alerts.push({
+              id: key,
+              severity: dynamicHit.severity,
+              type: patientProfile === "pregnant" ? "PREGNANCY_SAFETY" : "PEDIATRIC_SAFETY",
+              drugIds: [drug.id, drug.id],
+              drugNames: [
+                drug.normalizedName,
+                patientProfile === "pregnant" ? "Pregnancy" : "Child Safety",
+              ],
+              sharedOrConflictingIngredients: [drug.activeIngredients[0] ?? drug.rawName.toLowerCase()],
+              title: dynamicHit.title,
+              plainExplanation: dynamicHit.plainExplanation,
+              clinicalMechanism: dynamicHit.clinicalMechanism,
+              actionStep: dynamicHit.actionStep,
+              fdaCitation: `OpenFDA ${drug.normalizedName} Label (${dynamicHit.section}): "${dynamicHit.sentence}"`,
+              source: "OPENFDA_LABEL",
+            });
+          }
+        }
       }
     }
   }
@@ -670,6 +702,101 @@ function scanCrossLabelMention(
         };
       }
     }
+  }
+  return null;
+}
+
+function extractMatchingSentenceByRegex(text: string, re: RegExp): string | null {
+  const match = re.exec(text);
+  if (!match) return null;
+  const idx = match.index;
+  const start = Math.max(0, text.lastIndexOf(".", idx) + 1);
+  const endDot = text.indexOf(".", idx + match[0].length);
+  const end = endDot === -1 ? Math.min(text.length, idx + 220) : Math.min(endDot + 1, start + 260);
+  return text.slice(start, end).trim();
+}
+
+function scanOpenFdaProfileSection(
+  drug: NormalizedDrug,
+  profile: "pregnant" | "child"
+): {
+  section: "Pregnancy" | "Pediatric Use";
+  severity: Exclude<Severity, "SAFE">;
+  title: string;
+  plainExplanation: string;
+  clinicalMechanism: string;
+  actionStep: string;
+  sentence: string;
+} | null {
+  if (profile === "pregnant") {
+    const raw = drug.fdaWarnings.fullPregnancyText || drug.fdaWarnings.pregnancySnippet;
+    if (!raw) return null;
+
+    const critRe =
+      /\b(contraindicated|fetal harm|embryo-?fetal toxicity|cause fetal|fetal death|boxed warning|do not use in pregnan|avoid.{0,25}pregnan|premature closure of the ductus|oligohydramnios|teratogen|major birth defects)\b/i;
+    const critSentence = extractMatchingSentenceByRegex(raw, critRe);
+    if (critSentence) {
+      return {
+        section: "Pregnancy",
+        severity: "CRITICAL",
+        title: `FDA Pregnancy Warning: Check ${drug.normalizedName}`,
+        plainExplanation: `The official FDA label for ${drug.normalizedName} includes a serious pregnancy warning. Do not start or continue it during pregnancy without confirming with your OB or midwife.`,
+        clinicalMechanism: "Extracted live from OpenFDA drug labeling pregnancy section.",
+        actionStep:
+          "Pause before taking and ask your OB, midwife, or pharmacist about a pregnancy-safe alternative.",
+        sentence: critSentence,
+      };
+    }
+
+    const cautRe =
+      /\b(risk to (the )?fetus|potential risk|only if.{0,30}potential benefit|not recommended|should be used during pregnancy only|neonatal|third trimester|second trimester|consult.{0,25}healthcare|breast ?feeding|lactation)\b/i;
+    const cautSentence = extractMatchingSentenceByRegex(raw, cautRe);
+    if (cautSentence) {
+      return {
+        section: "Pregnancy",
+        severity: "CAUTION",
+        title: `Pregnancy Check: Review ${drug.normalizedName} FDA Label`,
+        plainExplanation: `The official FDA label advises reviewing ${drug.normalizedName} with a doctor or midwife before using it during pregnancy or breastfeeding.`,
+        clinicalMechanism: "Extracted live from OpenFDA drug labeling pregnancy section.",
+        actionStep: "Confirm safety and timing with your OB, midwife, or pharmacist.",
+        sentence: cautSentence,
+      };
+    }
+    return null;
+  }
+
+  // Pediatric Use live OpenFDA scanner
+  const raw = drug.fdaWarnings.fullPediatricText || drug.fdaWarnings.pediatricSnippet;
+  if (!raw) return null;
+
+  const critRe =
+    /\b(contraindicated|do not use in (pediatric|children)|fatal|life-threatening|reye'?s syndrome|respiratory depression)\b/i;
+  const critSentence = extractMatchingSentenceByRegex(raw, critRe);
+  if (critSentence) {
+    return {
+      section: "Pediatric Use",
+      severity: "CRITICAL",
+      title: `FDA Child Warning: Avoid ${drug.normalizedName}`,
+      plainExplanation: `The official FDA label for ${drug.normalizedName} includes a serious safety warning for children. Check with a pediatrician before giving any dose.`,
+      clinicalMechanism: "Extracted live from OpenFDA drug labeling pediatric_use section.",
+      actionStep: "Do NOT give without explicit guidance from a pediatrician or pharmacist.",
+      sentence: critSentence,
+    };
+  }
+
+  const cautRe =
+    /\b(safety and effectiveness.{0,45}not been established|not established|not recommended|younger than|under \d+ years|weight-based|adjust.{0,20}dos)\b/i;
+  const cautSentence = extractMatchingSentenceByRegex(raw, cautRe);
+  if (cautSentence) {
+    return {
+      section: "Pediatric Use",
+      severity: "CAUTION",
+      title: `Child Check: Review ${drug.normalizedName} With Pediatrician`,
+      plainExplanation: `The official FDA label notes age limits or limited pediatric data for ${drug.normalizedName}. Always confirm exact child dosing by age and weight.`,
+      clinicalMechanism: "Extracted live from OpenFDA drug labeling pediatric_use section.",
+      actionStep: "Ask your pediatrician or pharmacist before giving this medicine to a child.",
+      sentence: cautSentence,
+    };
   }
   return null;
 }

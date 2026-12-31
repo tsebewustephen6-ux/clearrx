@@ -242,6 +242,16 @@ export function ClearRxWorkspace() {
     runAnalysis(medications, patientProfile);
   }, [hydrated, medications, patientProfile, runAnalysis]);
 
+  const handleSelectProfile = (nextProfile: PatientProfile) => {
+    setPatientProfile(nextProfile);
+    if (activeScenarioId !== "custom") {
+      const sc = PATIENT_SCENARIOS.find((s) => s.id === activeScenarioId);
+      if (sc && sc.patientProfile !== nextProfile) {
+        setActiveScenarioId("custom");
+      }
+    }
+  };
+
   const handleLoadScenario = (scenarioId: string, jumpToResults = true) => {
     const sc = PATIENT_SCENARIOS.find((s) => s.id === scenarioId);
     if (!sc) return;
@@ -604,7 +614,7 @@ export function ClearRxWorkspace() {
                       <button
                         key={id}
                         type="button"
-                        onClick={() => setPatientProfile(id)}
+                        onClick={() => handleSelectProfile(id)}
                         className={`min-h-[76px] flex flex-col items-center justify-center gap-1 rounded-2xl border p-2.5 transition-all cursor-pointer text-center ${
                           active
                             ? "bg-[#F0FDFA] border-[#0F766E] text-[#115E59] ring-2 ring-[#0F766E]/15"
@@ -895,16 +905,50 @@ export function ClearRxWorkspace() {
            =============================================================== */}
         {step === 2 && (
           <div className="space-y-5">
-            {/* Back + Calm Verdict Banner + Next Step Button */}
+            {/* Back + Live Profile Switcher + Share Button */}
             <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-              <button
-                type="button"
-                onClick={() => goToStep(1)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-1.5 text-[13px] font-semibold text-[#44403C] cursor-pointer"
-              >
-                <ArrowLeft className="h-4 w-4 shrink-0" />
-                Edit Medicines
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => goToStep(1)}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7E5E0] hover:border-[#0F766E] px-3.5 py-1.5 text-[13px] font-semibold text-[#44403C] cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4 shrink-0" />
+                  Edit Medicines
+                </button>
+
+                <div
+                  aria-label="Switch patient profile"
+                  className="inline-flex items-center rounded-full bg-[#F5F4F0] p-1 border border-[#E7E5E0]"
+                >
+                  {(
+                    [
+                      { id: "adult", label: "Adult", Icon: User },
+                      { id: "pregnant", label: "Pregnant", Icon: Baby },
+                      { id: "child", label: "Child", Icon: Baby },
+                    ] as const
+                  ).map(({ id, label, Icon }) => {
+                    const active = patientProfile === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => handleSelectProfile(id)}
+                        className={`min-h-[32px] inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3 py-1 text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                          active
+                            ? id === "adult"
+                              ? "bg-white text-[#1C1917] shadow-2xs"
+                              : "bg-[#0F766E] text-white shadow-2xs"
+                            : "text-[#57534E] hover:text-[#1C1917]"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               <button
                 type="button"
@@ -1409,7 +1453,7 @@ export function ClearRxWorkspace() {
                   How ClearRx Works, Medical Sources & Clinical Testing
                 </div>
                 <div className="text-[12.5px] text-[#78716C] mt-0.5">
-                  Backed by WHO, CDC, NIH & OpenFDA · 72/72 safety cases verified
+                  Backed by WHO, CDC, NIH & OpenFDA · 75/75 safety cases verified
                 </div>
               </div>
             </div>
@@ -1460,7 +1504,7 @@ export function ClearRxWorkspace() {
                     </p>
                   </div>
                   <span className="whitespace-nowrap rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#115E59]">
-                    72/72 Safety Cases Verified
+                    75/75 Safety Cases Verified
                   </span>
                 </div>
 

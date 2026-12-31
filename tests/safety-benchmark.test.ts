@@ -341,6 +341,54 @@ describe("ClearRx 50-Case Clinical Safety Floor Benchmark", () => {
     expect(names).toContain("dayquil");
   });
 
+  it("Tier 2 OpenFDA Pregnancy: flags live fetal harm warning as CRITICAL for non-curated drugs", async () => {
+    const drug = await normalizeAndEnrichDrug(
+      { id: "p-dyn-1", rawName: "Topiramate" },
+      { liveApi: false }
+    );
+    drug.fdaWarnings.fullPregnancyText =
+      "Topiramate can cause fetal harm when administered to a pregnant woman.";
+    const { overallSeverity, alerts } = runDeterministicSafetyFloor([drug], "pregnant");
+    expect(overallSeverity).toBe("CRITICAL");
+    expect(alerts[0].source).toBe("OPENFDA_LABEL");
+    expect(alerts[0].type).toBe("PREGNANCY_SAFETY");
+    expect(alerts[0].fdaCitation).toContain("fetal harm");
+  });
+
+  it("Tier 2 OpenFDA Pediatric: separates hard contraindication (CRITICAL) from limited data (CAUTION)", async () => {
+    const critDrug = await normalizeAndEnrichDrug(
+      { id: "c-dyn-1", rawName: "CodeineTest" },
+      { liveApi: false }
+    );
+    critDrug.fdaWarnings.fullPediatricText =
+      "Use is contraindicated in pediatric patients younger than 12 years.";
+    const rCrit = runDeterministicSafetyFloor([critDrug], "child");
+    expect(rCrit.overallSeverity).toBe("CRITICAL");
+    expect(rCrit.alerts[0].source).toBe("OPENFDA_LABEL");
+
+    const cautDrug = await normalizeAndEnrichDrug(
+      { id: "c-dyn-2", rawName: "LisinoprilTest" },
+      { liveApi: false }
+    );
+    cautDrug.fdaWarnings.fullPediatricText =
+      "Safety and effectiveness in pediatric patients younger than 6 years have not been established.";
+    const rCaut = runDeterministicSafetyFloor([cautDrug], "child");
+    expect(rCaut.overallSeverity).toBe("CAUTION");
+    expect(rCaut.alerts[0].source).toBe("OPENFDA_LABEL");
+  });
+
+  it("Tier 2 OpenFDA Profile Scan: does not duplicate Tier 1 curated alerts", async () => {
+    const ibuprofen = await normalizeAndEnrichDrug(
+      { id: "dup-p-1", rawName: "Ibuprofen" },
+      { liveApi: false }
+    );
+    ibuprofen.fdaWarnings.fullPregnancyText =
+      "Avoid NSAIDs in pregnancy because they can cause fetal harm.";
+    const { alerts } = runDeterministicSafetyFloor([ibuprofen], "pregnant");
+    expect(alerts.filter((a) => a.type === "PREGNANCY_SAFETY")).toHaveLength(1);
+    expect(alerts[0].source).toBe("DETERMINISTIC_SAFETY_FLOOR");
+  });
+
   it("Food/Nutrient notes populate cleanly on key medicines", async () => {
     const [warfarin, iron, metformin] = await Promise.all([
       normalizeAndEnrichDrug({ id: "f1", rawName: "Warfarin" }, { liveApi: false }),

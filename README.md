@@ -22,10 +22,10 @@ Instead of dumping charts and warnings onto one crowded dashboard, ClearRx walks
 ## Key Capabilities
 - **2-Tier Clinical Safety Engine (Never Trusts a Blind LLM):**
   - **NIH RxNorm Normalization API** (`rxnav.nlm.nih.gov`) resolves brand and combination drugs to canonical active ingredients and RxCUI IDs. *(Note: NIH discontinued its legacy RxNorm Interaction endpoint in 2024, so ClearRx uses RxNorm strictly for normalization.)*
-  - **Live OpenFDA Drug Labeling API** (`api.fda.gov/drug/label.json`) retrieves official FDA boxed warnings, interactions, and contraindications.
+  - **Live OpenFDA Drug Labeling API** (`api.fda.gov/drug/label.json`) retrieves official FDA boxed warnings, interactions, contraindications, `pregnancy` / `pregnancy_or_breast_feeding`, and `pediatric_use` sections.
   - **Live OpenFDA Enforcement Recalls** (`api.fda.gov/drug/enforcement.json`) flags active Class I/II drug recalls.
   - **Tier 1 Escalate-Only Safety Floor:** Duplicate active-ingredient detector, 15 FDA-cited adult drug-pair/timing rules, **Pregnancy safety rules** (FDA Oct 2020 NSAID 20+ wk warning, Warfarin, ACEi/ARB, Methotrexate, Statins), **Pediatric safety rules** (FDA/CDC Aspirin Reye's Syndrome warning, Opioids, multi-symptom cold syrups), and food/nutrient notes (Warfarin Vitamin K, Metformin B12, Iron/Vitamin C vs. dairy, Statin grapefruit).
-  - **Tier 2 Dynamic OpenFDA Cross-Label Scanner:** Dynamically scans live FDA `contraindications` and `drug_interactions` text across 1,000+ FDA-approved drugs for normalized active ingredients.
+  - **Tier 2 Dynamic OpenFDA Cross-Label & Profile Scanner:** Dynamically scans live FDA `contraindications`, `drug_interactions`, `pregnancy`, and `pediatric_use` label text across 1,000+ FDA-approved drugs.
 - **Dynamic Clinic Note & On-Device OCR Parser (`POST /api/parse-note`):** Uses `tesseract.js` WebAssembly so prescription photos never leave the browser, extracts brands/combos/doses and `adult`/`pregnant`/`child` profile, merges multiple bottles, and verifies unknown candidate words live against **NIH ClinicalTables RxTerms** with strict exact-match filtering so bottle boilerplate never produces false positives.
 - **Scannable QR Fridge Card Handoff:** Encodes the patient's regimen, profile, and language directly inside the URL as a teal-branded QR code so any family phone can scan and hear the schedule with zero database or login.
 - **1-Click `.ics` Phone Alarms:** Exports standard daily repeating calendar alarms that work 100% offline on iPhone, Android, and Google Calendar with zero SMS bills.
@@ -35,15 +35,15 @@ Instead of dumping charts and warnings onto one crowded dashboard, ClearRx walks
 ---
 
 ## Automated Clinical Safety Benchmark
-ClearRx includes a reproducible **72-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
+ClearRx includes a reproducible **75-test Vitest clinical safety suite** (`tests/safety-benchmark.test.ts`) covering:
 - **50 curated adult clinical scenarios** (bleeding conflicts, hidden duplicate Acetaminophen/NSAIDs, serotonin syndrome, hyperkalemia, rhabdomyolysis, absorption-blocking timing conflicts, and 10 safe multi-drug regimens)
-- **11 pregnancy and pediatric safety tests**
+- **11 pregnancy and pediatric safety tests** + **3 dynamic OpenFDA `pregnancy`/`pediatric_use` scanning tests**
 - **Escalate-only severity monotonicity**, **4-hour Levothyroxine/Calcium auto-spacing**, **Tier-2 Dynamic OpenFDA Cross-Label matching**, **food/nutrient notes**, **RFC-5545 `.ics` alarm export**
 - **6 messy note & dynamic NIH RxTerms discovery tests** (verifying live discovery of non-curated drugs like Azithromycin, Furosemide, Prednisone, and Gabapentin, multi-brand OTCs, offline fallback, and rejection of bottle boilerplate)
 
 ```bash
 npm test
-# tests/safety-benchmark.test.ts (72 tests): 100% critical recall, 0 false positives
+# tests/safety-benchmark.test.ts (75 tests): 100% critical recall, 0 false positives
 ```
 
 ---
@@ -60,7 +60,7 @@ npm test
 ## Run Locally
 ```bash
 npm install
-npm test        # Run the 72-test clinical safety benchmark
+npm test        # Run the 75-test clinical safety benchmark
 npm run dev     # Launch at http://localhost:3000
 ```
 

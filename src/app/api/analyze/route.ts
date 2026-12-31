@@ -98,6 +98,8 @@ export async function POST(req: NextRequest) {
         boxedWarning: d.fdaWarnings.boxedWarning,
         interactionsSnippet: d.fdaWarnings.interactionsSnippet,
         contraindicationsSnippet: d.fdaWarnings.contraindicationsSnippet,
+        pregnancySnippet: d.fdaWarnings.pregnancySnippet,
+        pediatricSnippet: d.fdaWarnings.pediatricSnippet,
         sourceUrl: d.fdaWarnings.sourceUrl,
         fetchedLive: d.fdaWarnings.fetchedLive,
       },

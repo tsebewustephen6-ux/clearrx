@@ -509,8 +509,12 @@ async function lookupOpenFdaLabel(
   boxedWarning?: string;
   interactionsSnippet?: string;
   contraindicationsSnippet?: string;
+  pregnancySnippet?: string;
+  pediatricSnippet?: string;
   fullInteractionsText?: string;
   fullContraindicationsText?: string;
+  fullPregnancyText?: string;
+  fullPediatricText?: string;
   sourceUrl?: string;
   fetchedLive: boolean;
 }> {
@@ -528,15 +532,21 @@ async function lookupOpenFdaLabel(
     const trim = (arr?: string[]) =>
       arr?.[0] ? arr[0].replace(/\s+/g, " ").trim().slice(0, 340) + (arr[0].length > 340 ? "…" : "") : undefined;
 
-    const fullText = (arr?: string[]) =>
-      arr?.length ? arr.join(" ").replace(/\s+/g, " ").trim().slice(0, 18000) : undefined;
+    const fullText = (arr?: string[], max = 18000) =>
+      arr?.length ? arr.join(" ").replace(/\s+/g, " ").trim().slice(0, max) : undefined;
+
+    const rawPregnancy = label.pregnancy ?? label.pregnancy_or_breast_feeding;
 
     return {
       boxedWarning: trim(label.boxed_warning),
       interactionsSnippet: trim(label.drug_interactions),
       contraindicationsSnippet: trim(label.contraindications),
+      pregnancySnippet: trim(rawPregnancy),
+      pediatricSnippet: trim(label.pediatric_use),
       fullInteractionsText: fullText(label.drug_interactions),
       fullContraindicationsText: fullText(label.contraindications),
+      fullPregnancyText: fullText(rawPregnancy, 4000),
+      fullPediatricText: fullText(label.pediatric_use, 4000),
       sourceUrl: `https://api.fda.gov/drug/label.json?search=openfda.generic_name:${encodedTerm}&limit=1`,
       fetchedLive: true,
     };
@@ -612,8 +622,12 @@ export async function normalizeAndEnrichDrug(
         boxedWarning: fda.boxedWarning ?? known?.fdaFallbackWarning,
         interactionsSnippet: fda.interactionsSnippet ?? known?.fdaFallbackInteraction,
         contraindicationsSnippet: fda.contraindicationsSnippet,
+        pregnancySnippet: fda.pregnancySnippet,
+        pediatricSnippet: fda.pediatricSnippet,
         fullInteractionsText: fda.fullInteractionsText,
         fullContraindicationsText: fda.fullContraindicationsText,
+        fullPregnancyText: fda.fullPregnancyText,
+        fullPediatricText: fda.fullPediatricText,
         sourceUrl: fda.sourceUrl,
         fetchedLive: true,
       };

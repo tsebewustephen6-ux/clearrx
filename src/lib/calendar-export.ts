@@ -22,12 +22,21 @@ function formatLocalDateTime(date: Date, hour: number, minute: number): string {
 /**
  * Generates an RFC-5545 .ics calendar file with daily repeating medication alarms.
  * Works 100% offline on iPhone, Android, Google Calendar, and Outlook with zero SMS costs.
+ * @param durationDays Number of days to repeat (default 7). Pass null for ongoing daily reminders.
  */
-export function buildMedicationIcs(schedule: ScheduleItem[]): string {
+export function buildMedicationIcs(
+  schedule: ScheduleItem[],
+  durationDays: number | null = 7
+): string {
   const now = new Date();
   const stamp = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T${pad(
     now.getUTCHours()
   )}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
+
+  const rrule =
+    typeof durationDays === "number" && durationDays > 0
+      ? `RRULE:FREQ=DAILY;COUNT=${Math.round(durationDays)}`
+      : "RRULE:FREQ=DAILY";
 
   const lines: string[] = [
     "BEGIN:VCALENDAR",
@@ -61,7 +70,7 @@ export function buildMedicationIcs(schedule: ScheduleItem[]): string {
       `DTSTAMP:${stamp}`,
       `DTSTART:${start}`,
       `DTEND:${end}`,
-      "RRULE:FREQ=DAILY",
+      rrule,
       `SUMMARY:${escapeIcs(summary)}`,
       `DESCRIPTION:${escapeIcs(details + "\n\nEducational guide only. Confirm with a licensed pharmacist.")}`,
       "BEGIN:VALARM",
@@ -77,14 +86,20 @@ export function buildMedicationIcs(schedule: ScheduleItem[]): string {
   return lines.join("\r\n");
 }
 
-export function downloadMedicationIcs(schedule: ScheduleItem[]): void {
+export function downloadMedicationIcs(
+  schedule: ScheduleItem[],
+  durationDays: number | null = 7
+): void {
   if (typeof window === "undefined" || schedule.length === 0) return;
-  const ics = buildMedicationIcs(schedule);
+  const ics = buildMedicationIcs(schedule, durationDays);
   const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "clearrx-daily-alarms.ics";
+  a.download =
+    typeof durationDays === "number" && durationDays > 0
+      ? `clearrx-alarms-${durationDays}d.ics`
+      : "clearrx-daily-alarms.ics";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

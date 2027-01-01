@@ -9,7 +9,7 @@ interface CacheEntry {
   expiresAt: number;
 }
 
-const MAX_TEXT_LEN = 2200;
+const MAX_TEXT_LEN = 1400;
 const MAX_CACHE_ENTRIES = 60;
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours in-memory warm cache
 
@@ -32,8 +32,18 @@ async function tryOpenRouter(
   apiKey: string,
   model: string,
   label: string,
-  text: string
+  text: string,
+  options?: { speed?: number; timeoutMs?: number }
 ): Promise<{ buffer: ArrayBuffer; contentType: string; providerLabel: string } | null> {
+  const payload: Record<string, unknown> = {
+    model,
+    input: text,
+    response_format: "mp3",
+  };
+  if (typeof options?.speed === "number") {
+    payload.speed = options.speed;
+  }
+
   const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
     method: "POST",
     headers: {
@@ -42,13 +52,8 @@ async function tryOpenRouter(
       "HTTP-Referer": "https://clearrx-one.vercel.app",
       "X-Title": "ClearRx",
     },
-    body: JSON.stringify({
-      model,
-      input: text,
-      response_format: "mp3",
-      speed: 0.96,
-    }),
-    signal: AbortSignal.timeout(22000),
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(options?.timeoutMs ?? 12000),
   });
 
   if (!res.ok) return null;
@@ -129,20 +134,22 @@ export async function POST(req: NextRequest) {
         openRouterKey,
         "fish-audio/s3-pro:free",
         "Fish Audio S3 Pro",
-        text
+        text,
+        { speed: 0.96, timeoutMs: 12000 }
       );
     } catch {
       result = null;
     }
 
-    // 2) Backup 1: OpenRouter Fish Audio S2.1 Pro Free (if S3 Pro is busy/unavailable)
+    // 2) Backup 1: OpenRouter Fish Audio S2.1 Pro Free (omit speed — model rejects custom prosody.speed)
     if (!result) {
       try {
         result = await tryOpenRouter(
           openRouterKey,
           "fish-audio/s2.1-pro-free:free",
           "Fish Audio S2.1 Pro",
-          text
+          text,
+          { timeoutMs: 14000 }
         );
       } catch {
         result = null;

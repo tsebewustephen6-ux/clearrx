@@ -93,6 +93,7 @@ interface PatientPictogramViewProps {
   result: AnalysisResult;
   initialLang?: ScheduleLang;
   onSwitchToCaregiver: () => void;
+  expandHandoffSignal?: number;
 }
 
 const SLOT_META: Record<
@@ -100,6 +101,8 @@ const SLOT_META: Record<
   {
     label: string;
     sublabel: string;
+    timeLabel: string;
+    shortTime: string;
     bg: string;
     border: string;
     iconBg: string;
@@ -110,6 +113,8 @@ const SLOT_META: Record<
   morning: {
     label: "Morning",
     sublabel: "When you wake up",
+    timeLabel: "~7:00 AM",
+    shortTime: "7 AM",
     bg: "bg-[#FFFBEB]",
     border: "border-[#FDE68A]",
     iconBg: "bg-[#FEF3C7]",
@@ -119,6 +124,8 @@ const SLOT_META: Record<
   midday: {
     label: "Midday",
     sublabel: "Around lunch",
+    timeLabel: "~12:00 PM",
+    shortTime: "12 PM",
     bg: "bg-[#F0FDFA]",
     border: "border-[#99F6E4]",
     iconBg: "bg-[#CCFBF1]",
@@ -128,6 +135,8 @@ const SLOT_META: Record<
   evening: {
     label: "Evening",
     sublabel: "With dinner",
+    timeLabel: "~6:00 PM",
+    shortTime: "6 PM",
     bg: "bg-[#FFF7ED]",
     border: "border-[#FED7AA]",
     iconBg: "bg-[#FFEDD5]",
@@ -137,6 +146,8 @@ const SLOT_META: Record<
   bedtime: {
     label: "Bedtime",
     sublabel: "Before sleep",
+    timeLabel: "~10:00 PM",
+    shortTime: "10 PM",
     bg: "bg-[#EEF2FF]",
     border: "border-[#C7D2FE]",
     iconBg: "bg-[#E0E7FF]",
@@ -149,6 +160,7 @@ export function PatientPictogramView({
   result,
   initialLang = "en",
   onSwitchToCaregiver,
+  expandHandoffSignal = 0,
 }: PatientPictogramViewProps) {
   const [takenKeys, setTakenKeys] = useState<Record<string, boolean>>({});
   const [lang, setLang] = useState<ScheduleLang>(initialLang);
@@ -165,8 +177,19 @@ export function PatientPictogramView({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copiedHandoff, setCopiedHandoff] = useState(false);
   const [expandedHandoff, setExpandedHandoff] = useState(false);
+
+  useEffect(() => {
+    if (expandHandoffSignal > 0) {
+      setExpandedHandoff(true);
+    }
+  }, [expandHandoffSignal]);
+  const [showAlarmMenu, setShowAlarmMenu] = useState(false);
+  const alarmMenuRef = React.useRef<HTMLDivElement | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const audioCacheRef = React.useRef<Map<string, { url: string; label: string }>>(new Map());
+  const inflightTtsRef = React.useRef<
+    Map<string, Promise<{ url: string; label: string } | null>>
+  >(new Map());
   const abortRef = React.useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -277,6 +300,63 @@ export function PatientPictogramView({
     }
     return sentences;
   };
+
+  const fetchAndCacheTts = React.useCallback(
+    (cacheKey: string, fullText: string, targetLang: ScheduleLang) => {
+      const existing = audioCacheRef.current.get(cacheKey);
+      if (existing) return Promise.resolve(existing);
+
+      const inflight = inflightTtsRef.current.get(cacheKey);
+      if (inflight) return inflight;
+
+      const promise = (async () => {
+        try {
+          const res = await fetch("/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: fullText, lang: targetLang }),
+          });
+          if (!res.ok) return null;
+          const providerLabel = res.headers.get("X-TTS-Provider") || "Neural Voice";
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const entry = { url, label: providerLabel };
+          audioCacheRef.current.set(cacheKey, entry);
+          return entry;
+        } catch {
+          return null;
+        } finally {
+          inflightTtsRef.current.delete(cacheKey);
+        }
+      })();
+
+      inflightTtsRef.current.set(cacheKey, promise);
+      return promise;
+    },
+    []
+  );
+
+  // Close alarm duration menu on outside click
+  useEffect(() => {
+    if (!showAlarmMenu) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (alarmMenuRef.current && !alarmMenuRef.current.contains(ev.target as Node)) {
+        setShowAlarmMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [showAlarmMenu]);
+
+  // Silently pre-fetch neural TTS audio as soon as the Daily Card opens or language changes
+  useEffect(() => {
+    const sentences = buildSpokenSentences();
+    const fullText = sentences.join(" ");
+    if (!fullText.trim()) return;
+    const cacheKey = `${lang}::${fullText}`;
+    void fetchAndCacheTts(cacheKey, fullText, lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, result, fetchAndCacheTts]);
 
   const stopSpeech = () => {
     abortRef.current?.abort();
@@ -400,56 +480,34 @@ export function PatientPictogramView({
     const cacheKey = `${lang}::${fullText}`;
     setSpeechStatus(null);
 
-    // 1) Instant replay from client cache (0 API calls)
+    // 1) Instant playback if neural TTS already finished pre-fetching in background (0ms wait)
     const cached = audioCacheRef.current.get(cacheKey);
     if (cached) {
       try {
-        await playAudioUrl(cached.url, cached.label, sentences[0] ?? t.guideTitle);
+        await playAudioUrl(cached.url, cached.label, fullText);
         return;
       } catch {
-        // fall through to fresh fetch / browser fallback
+        // fall through cleanly to instant browser voice
       }
     }
 
-    // 2) Server neural TTS (Fish Audio S3 Pro -> S2.1 Pro -> Groq Orpheus EN)
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    setIsLoadingAudio(true);
-
-    try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: fullText, lang }),
-        signal: ctrl.signal,
-      });
-
-      if (ctrl.signal.aborted) return;
-
-      if (res.ok) {
-        const providerLabel = res.headers.get("X-TTS-Provider") || "Neural Voice";
-        const blob = await res.blob();
-        if (ctrl.signal.aborted) return;
-        const url = URL.createObjectURL(blob);
-        audioCacheRef.current.set(cacheKey, { url, label: providerLabel });
-        await playAudioUrl(url, providerLabel, fullText);
-        return;
-      }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      // fall through cleanly to browser fallback
-    } finally {
-      if (abortRef.current === ctrl) {
-        abortRef.current = null;
-      }
-      setIsLoadingAudio(false);
-    }
-
-    // 3) Zero-crash fallback to upgraded browser speechSynthesis picker
+    // 2) Never make the user wait: start instant offline browser voice immediately (0ms wait)
     playBrowserSpeechFallback(sentences);
   };
 
   const slots: TimeSlot[] = ["morning", "midday", "evening", "bedtime"];
+  const activeSlots = slots.filter((s) => result.schedule.some((item) => item.slot === s));
+  const totalDoses = result.schedule.length;
+  const takenCount = result.schedule.filter((item) =>
+    Boolean(takenKeys[`${item.slot}-${item.drugId}`])
+  ).length;
+  const progressPct = totalDoses > 0 ? Math.round((takenCount / totalDoses) * 100) : 0;
+
+  const isSlotDone = (slot: TimeSlot) => {
+    const items = result.schedule.filter((s) => s.slot === slot);
+    return items.length > 0 && items.every((item) => Boolean(takenKeys[`${slot}-${item.drugId}`]));
+  };
+  const nextSlot = activeSlots.find((s) => !isSlotDone(s)) ?? null;
 
   return (
     <div className="space-y-4">
@@ -478,6 +536,7 @@ export function PatientPictogramView({
                   <button
                     key={code}
                     type="button"
+                    data-guide-target={`lang-${code}`}
                     onClick={() => {
                       stopSpeech();
                       setLang(code);
@@ -523,14 +582,56 @@ export function PatientPictogramView({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => downloadMedicationIcs(result.schedule)}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-3.5 sm:px-4 py-2 text-[13px] sm:text-[13.5px] font-semibold text-[#115E59] hover:bg-[#CCFBF1] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <BellPlus className="h-4 w-4 shrink-0" />
-              {t.alarms}
-            </button>
+            <div ref={alarmMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setShowAlarmMenu((v) => !v)}
+                aria-expanded={showAlarmMenu}
+                aria-haspopup="menu"
+                className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F0FDFA] border border-[#99F6E4] px-3.5 sm:px-4 py-2 text-[13px] sm:text-[13.5px] font-semibold text-[#115E59] hover:bg-[#CCFBF1] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <BellPlus className="h-4 w-4 shrink-0" />
+                <span>{t.alarms}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                    showAlarmMenu ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {showAlarmMenu && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-[calc(100%+6px)] z-40 w-48 rounded-2xl bg-white border border-[#D6D3CD] shadow-lg overflow-hidden py-1"
+                >
+                  <div className="px-3 py-1.5 text-[11px] font-semibold text-[#78716C] border-b border-[#E7E5E0] bg-[#FAF9F6]">
+                    Remind me for...
+                  </div>
+                  {(
+                    [
+                      { days: 7, label: "7 days", hint: "1 week" },
+                      { days: 14, label: "14 days", hint: "2 weeks" },
+                      { days: 30, label: "30 days", hint: "1 month" },
+                      { days: null, label: "Ongoing", hint: "No end" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        downloadMedicationIcs(result.schedule, opt.days);
+                        setShowAlarmMenu(false);
+                      }}
+                      className="w-full px-3.5 py-2 text-left hover:bg-[#F0FDFA] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="text-[13px] font-semibold text-[#1C1917]">{opt.label}</span>
+                      <span className="text-[11px] text-[#78716C]">{opt.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -543,18 +644,79 @@ export function PatientPictogramView({
           </div>
         </div>
 
+        {/* Guided Daily Flow Timeline & Progress Strip */}
+        {activeSlots.length > 0 && (
+          <div className="mt-3.5 pt-3 border-t border-[#E7E5E0] space-y-2 no-print">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeSlots.map((slot, idx) => {
+                  const done = isSlotDone(slot);
+                  const isNext = nextSlot === slot;
+                  const meta = SLOT_META[slot];
+                  return (
+                    <React.Fragment key={`flow-${slot}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          document
+                            .getElementById(`slot-${slot}`)
+                            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                          done
+                            ? "bg-[#F0FDFA] border-[#99F6E4] text-[#115E59]"
+                            : isNext
+                            ? "bg-[#0F766E] border-[#0F766E] text-white shadow-2xs"
+                            : "bg-[#FAF9F6] border-[#E7E5E0] text-[#57534E] hover:border-[#0F766E]"
+                        }`}
+                      >
+                        {done ? (
+                          <Check className="h-3 w-3 shrink-0" />
+                        ) : isNext ? (
+                          <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse shrink-0" />
+                        ) : null}
+                        <span>{t.slots[slot].label}</span>
+                        <span className={isNext ? "text-white/80" : "text-[#78716C]"}>
+                          {meta.shortTime}
+                        </span>
+                      </button>
+                      {idx < activeSlots.length - 1 && (
+                        <ArrowRight className="h-3 w-3 text-[#A8A29E] shrink-0" />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              <div className="text-[12px] font-semibold text-[#115E59] whitespace-nowrap">
+                {takenCount === totalDoses && totalDoses > 0 ? (
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#0F766E]" />
+                    All {totalDoses} doses taken today!
+                  </span>
+                ) : (
+                  <span>
+                    {takenCount} of {totalDoses} taken
+                    {nextSlot ? ` · Up next: ${t.slots[nextSlot].label}` : ""}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="h-1.5 w-full rounded-full bg-[#F5F4F0] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#0F766E] transition-all duration-500 ease-out"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Live Caption Strip While Reading Aloud */}
         {activeSentence && (
-          <div className="mt-4 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] px-4 py-3 flex flex-wrap items-center justify-between gap-2 no-print">
-            <div className="flex items-center gap-3 min-w-0">
-              <Volume2 className="h-5 w-5 shrink-0 text-[#0F766E] animate-pulse" />
-              <p className="text-[14.5px] font-medium text-[#115E59]">{activeSentence}</p>
-            </div>
-            {activeVoiceName && (
-              <span className="rounded-full bg-white border border-[#99F6E4] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F766E] whitespace-nowrap shrink-0">
-                {activeVoiceName}
-              </span>
-            )}
+          <div className="mt-4 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] px-4 py-3 flex items-center gap-3 no-print">
+            <Volume2 className="h-5 w-5 shrink-0 text-[#0F766E] animate-pulse" />
+            <p className="text-[14.5px] font-medium text-[#115E59]">{activeSentence}</p>
           </div>
         )}
 
@@ -651,11 +813,20 @@ export function PatientPictogramView({
           if (items.length === 0) return null;
           const meta = SLOT_META[slot];
           const IconComponent = meta.Icon;
+          const slotDone = isSlotDone(slot);
+          const isNext = nextSlot === slot;
 
           return (
             <div
+              id={`slot-${slot}`}
               key={slot}
-              className="clinical-card rounded-[20px] overflow-hidden bg-white"
+              className={`clinical-card rounded-[20px] overflow-hidden bg-white transition-all ${
+                isNext
+                  ? "ring-2 ring-[#0F766E]/25 border-[#0F766E]/55"
+                  : slotDone
+                  ? "opacity-75 hover:opacity-100"
+                  : ""
+              }`}
             >
               <div className={`flex items-center justify-between gap-3 px-4 py-2.5 border-b ${meta.bg} ${meta.border}`}>
                 <div className="flex items-center gap-2.5">
@@ -666,12 +837,25 @@ export function PatientPictogramView({
                     <h3 className="font-display text-[17px] font-semibold text-[#1C1917] leading-tight">
                       {t.slots[slot].label}
                     </h3>
-                    <p className="text-[12px] text-[#57534E]">{t.slots[slot].sublabel}</p>
+                    <p className="text-[12px] text-[#57534E]">
+                      {t.slots[slot].sublabel} · {meta.timeLabel}
+                    </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-white/90 border border-[#E7E5E0] px-2.5 py-0.5 text-[12px] font-bold text-[#1C1917]">
-                  {items.length} {items.length === 1 ? t.itemSingular : t.itemPlural}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {slotDone ? (
+                    <span className="no-print inline-flex items-center gap-1 rounded-full bg-[#0F766E] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      <Check className="h-3 w-3" /> Done
+                    </span>
+                  ) : isNext ? (
+                    <span className="no-print inline-flex items-center gap-1 rounded-full bg-[#0F766E] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      Up Next
+                    </span>
+                  ) : null}
+                  <span className="rounded-full bg-white/90 border border-[#E7E5E0] px-2.5 py-0.5 text-[12px] font-bold text-[#1C1917]">
+                    {items.length} {items.length === 1 ? t.itemSingular : t.itemPlural}
+                  </span>
+                </div>
               </div>
 
               <div className="divide-y divide-[#E7E5E0]">
@@ -745,7 +929,11 @@ export function PatientPictogramView({
                           {item.spacingNote && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-1 text-[#92400E]">
                               <Clock className="h-3.5 w-3.5 shrink-0" />
-                              {localizeSpacingNote(item.spacingNote, lang)}
+                              {lang === "en" &&
+                              /calcium|iron|tums/i.test(item.drugName) &&
+                              /4\s*hr|4\+|thyroid|levothyroxine|calcium|iron/i.test(item.spacingNote)
+                                ? "4 hr after Levothyroxine"
+                                : localizeSpacingNote(item.spacingNote, lang)}
                             </span>
                           )}
                         </div>
@@ -776,6 +964,7 @@ export function PatientPictogramView({
       <div className="clinical-card rounded-2xl overflow-hidden bg-white">
         <button
           type="button"
+          data-guide-target="btn-qr-handoff"
           onClick={() => setExpandedHandoff((v) => !v)}
           className="no-print w-full min-h-[48px] px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
         >

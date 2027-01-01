@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Loader2, Phone, PhoneOff } from "lucide-react";
+import { PatientProfile, ScheduleLang } from "@/lib/types";
 
 const VAPI_PUBLIC_KEY =
   process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY || "489b2a43-51ca-4384-9ca2-edfa068cac3a";
@@ -12,16 +13,87 @@ export const CLEARRX_HOTLINE_TEL = "tel:+13462877175";
 
 type CallState = "idle" | "connecting" | "active";
 
+export type VoiceCopilotCommand =
+  | {
+      type: "check_meds";
+      medications: string[];
+      patientProfile?: PatientProfile;
+      note?: string;
+    }
+  | { type: "navigate"; step: 1 | 2 | 3 }
+  | { type: "set_profile"; profile: PatientProfile }
+  | { type: "set_lang"; lang: ScheduleLang }
+  | { type: "open_qr" }
+  | { type: "open_details" };
+
 interface VapiInstanceLike {
   on: (event: string, cb: (...args: unknown[]) => void) => void;
   start: (assistantId: string) => Promise<unknown>;
   stop: () => void;
 }
 
-export function VoiceHotlineButton({ variant = "header" }: { variant?: "header" | "card" }) {
+function parseToolArgs(raw: unknown): Record<string, unknown> {
+  if (!raw) return {};
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }
+  if (typeof raw === "object") return raw as Record<string, unknown>;
+  return {};
+}
+
+function detectTranscriptCommand(text: string): VoiceCopilotCommand | null {
+  const t = text.toLowerCase();
+
+  // Language switches
+  if (/\b(spanish|español|espanol)\b/.test(t)) return { type: "set_lang", lang: "es" };
+  if (/\b(french|français|francais)\b/.test(t)) return { type: "set_lang", lang: "fr" };
+  if (/\b(hindi|हिन्दी)\b/.test(t)) return { type: "set_lang", lang: "hi" };
+  if (/\b(switch to english|in english)\b/.test(t)) return { type: "set_lang", lang: "en" };
+
+  // QR / Pharmacist / Details drawers
+  if (/\b(qr code|fridge card|scan.*phone|handoff)\b/.test(t)) return { type: "open_qr" };
+  if (/\b(fda recall|plain english|more details|pharmacist questions)\b/.test(t)) {
+    return { type: "open_details" };
+  }
+
+  // Step navigation
+  if (/\b(daily card|pill guide|daily schedule|build.*card|show.*schedule|step 3|step three)\b/.test(t)) {
+    return { type: "navigate", step: 3 };
+  }
+  if (/\b(safety check|conflict map|safety answer|show.*warnings|step 2|step two)\b/.test(t)) {
+    return { type: "navigate", step: 2 };
+  }
+  if (/\b(edit medicines|add.*medicine|go back to start|start over|step 1|step one)\b/.test(t)) {
+    return { type: "navigate", step: 1 };
+  }
+
+  return null;
+}
+
+export function VoiceHotlineButton({
+  variant = "header",
+  onVoiceCommand,
+  onCallStateChange,
+}: {
+  variant?: "header" | "card";
+  onVoiceCommand?: (cmd: VoiceCopilotCommand) => void;
+  onCallStateChange?: (active: boolean) => void;
+}) {
   const [callState, setCallState] = useState<CallState>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const vapiRef = useRef<VapiInstanceLike | null>(null);
+  const onCommandRef = useRef(onVoiceCommand);
+  const onCallStateRef = useRef(onCallStateChange);
+  const lastTranscriptSigRef = useRef<string>("");
+
+  useEffect(() => {
+    onCommandRef.current = onVoiceCommand;
+    onCallStateRef.current = onCallStateChange;
+  }, [onVoiceCommand, onCallStateChange]);
 
   useEffect(() => {
     return () => {
@@ -43,6 +115,7 @@ export function VoiceHotlineButton({ variant = "header" }: { variant?: "header" 
         // ignore
       }
       setCallState("idle");
+      onCallStateRef.current?.(false);
       return;
     }
 
@@ -53,11 +126,75 @@ export function VoiceHotlineButton({ variant = "header" }: { variant?: "header" 
 
       if (!vapiRef.current) {
         const client = new VapiClient(VAPI_PUBLIC_KEY);
-        client.on("call-start", () => setCallState("active"));
-        client.on("call-end", () => setCallState("idle"));
+        client.on("call-start", () => {
+          setCallState("active");
+          onCallStateRef.current?.(true);
+        });
+        client.on("call-end", () => {
+          setCallState("idle");
+          onCallStateRef.current?.(false);
+        });
         client.on("error", () => {
           setCallState("idle");
+          onCallStateRef.current?.(false);
           setErrorMsg("Voice call unavailable. Check mic access or use the Safety Checker.");
+        });
+        client.on("message", (rawMsg: unknown) => {
+          if (!rawMsg || typeof rawMsg !== "object") return;
+          const msg = rawMsg as Record<string, unknown>;
+
+          // 1) Live Vapi tool call -> sync exact medicines & profile onto the page!
+          if (msg.type === "tool-calls") {
+            const list = (
+              Array.isArray(msg.toolCallList)
+                ? msg.toolCallList
+                : Array.isArray(msg.toolWithToolCallList)
+                ? msg.toolWithToolCallList.map((item) =>
+                    item && typeof item === "object" && "toolCall" in item
+                      ? (item as { toolCall: unknown }).toolCall
+                      : item
+                  )
+                : []
+            ) as Array<{ function?: { name?: string; arguments?: unknown } }>;
+
+            for (const tc of list) {
+              const args = parseToolArgs(tc?.function?.arguments);
+              const meds = Array.isArray(args.medications)
+                ? args.medications.map((m) => String(m).trim()).filter(Boolean)
+                : [];
+              const note = typeof args.note === "string" ? args.note.trim() : undefined;
+              const rawProf = args.patientProfile;
+              const patientProfile: PatientProfile | undefined =
+                rawProf === "pregnant" || rawProf === "child" || rawProf === "adult"
+                  ? rawProf
+                  : undefined;
+
+              if (meds.length > 0 || note) {
+                onCommandRef.current?.({
+                  type: "check_meds",
+                  medications: meds,
+                  patientProfile,
+                  note,
+                });
+              }
+            }
+            return;
+          }
+
+          // 2) Live final transcript -> guide page navigation / language / drawers
+          if (
+            msg.type === "transcript" &&
+            msg.transcriptType === "final" &&
+            typeof msg.transcript === "string"
+          ) {
+            const text = msg.transcript.trim();
+            if (!text || text === lastTranscriptSigRef.current) return;
+            const cmd = detectTranscriptCommand(text);
+            if (cmd) {
+              lastTranscriptSigRef.current = text;
+              onCommandRef.current?.(cmd);
+            }
+          }
         });
         vapiRef.current = client;
       }
@@ -65,6 +202,7 @@ export function VoiceHotlineButton({ variant = "header" }: { variant?: "header" 
       await vapiRef.current.start(VAPI_ASSISTANT_ID);
     } catch {
       setCallState("idle");
+      onCallStateRef.current?.(false);
       setErrorMsg("Could not start mic call. Allow microphone access or dial the hotline.");
     }
   };

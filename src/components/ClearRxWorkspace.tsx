@@ -37,8 +37,10 @@ import { PatientPictogramView } from "@/components/PatientPictogramView";
 import {
   CLEARRX_HOTLINE_DISPLAY,
   CLEARRX_HOTLINE_TEL,
+  VoiceCopilotCommand,
   VoiceHotlineButton,
 } from "@/components/VoiceHotlineButton";
+import { VoiceCopilotOverlay } from "@/components/VoiceCopilotOverlay";
 import {
   CLINICAL_CITATIONS,
   FEASIBILITY_OBSTACLES,
@@ -162,6 +164,11 @@ export function ClearRxWorkspace() {
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
   const [expandedEvidence, setExpandedEvidence] = useState<boolean>(false);
   const [expandedStep2Details, setExpandedStep2Details] = useState<boolean>(false);
+  const [isVoiceCallActive, setIsVoiceCallActive] = useState<boolean>(false);
+  const [copilotTarget, setCopilotTarget] = useState<string | null>(null);
+  const [copilotStatus, setCopilotStatus] = useState<string | null>(null);
+  const [copilotNonce, setCopilotNonce] = useState<number>(0);
+  const [expandQrSignal, setExpandQrSignal] = useState<number>(0);
   const [showNoteParser, setShowNoteParser] = useState<boolean>(false);
   const [clinicNote, setClinicNote] = useState<string>("");
   const [isParsingNote, setIsParsingNote] = useState<boolean>(false);
@@ -570,6 +577,120 @@ export function ClearRxWorkspace() {
     }
   };
 
+  const triggerCopilotGuide = useCallback((targetId: string, statusText: string) => {
+    setCopilotTarget(targetId);
+    setCopilotStatus(statusText);
+    setCopilotNonce((n) => n + 1);
+  }, []);
+
+  const handleVoiceCommand = useCallback(
+    async (cmd: VoiceCopilotCommand) => {
+      if (cmd.type === "check_meds") {
+        const nextProfile: PatientProfile = cmd.patientProfile ?? patientProfile;
+        setPatientProfile(nextProfile);
+        setProfileSelected(true);
+        setActiveScenarioId("custom");
+        setResult(null);
+
+        if (cmd.medications.length > 0) {
+          const mapped: MedicationInput[] = cmd.medications.slice(0, 10).map((name, i) => ({
+            id: `voice-${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}-${i}`,
+            rawName: name,
+            isOtc: isKnownOtcName(name),
+          }));
+          setMedications(mapped);
+          triggerCopilotGuide(
+            step === 1 ? `profile-${nextProfile}` : "step-2",
+            `Checking ${mapped.length} medicine${mapped.length === 1 ? "" : "s"} (${nextProfile})...`
+          );
+          setTimeout(() => {
+            triggerCopilotGuide("step-2", "Opening Safety Check");
+            goToStep(2);
+          }, 550);
+          return;
+        }
+
+        if (cmd.note) {
+          triggerCopilotGuide("step-2", "Reading spoken medicines...");
+          try {
+            const res = await fetch("/api/parse-note", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ note: cmd.note }),
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (Array.isArray(data?.medications) && data.medications.length > 0) {
+                if (data.detectedProfile) setPatientProfile(data.detectedProfile);
+                setMedications(data.medications);
+                goToStep(2);
+              }
+            }
+          } catch {
+            // ignore parse error during live call
+          }
+        }
+        return;
+      }
+
+      if (cmd.type === "navigate") {
+        if (cmd.step !== 1 && medications.length === 0) return;
+        const labels: Record<1 | 2 | 3, string> = {
+          1: "Returning to Add Medicines",
+          2: "Opening Safety Check",
+          3: "Opening Daily Card",
+        };
+        triggerCopilotGuide(`step-${cmd.step}`, labels[cmd.step]);
+        setTimeout(() => goToStep(cmd.step), 420);
+        return;
+      }
+
+      if (cmd.type === "set_profile") {
+        setPatientProfile(cmd.profile);
+        setProfileSelected(true);
+        triggerCopilotGuide(`profile-${cmd.profile}`, `Selected ${cmd.profile}`);
+        return;
+      }
+
+      if (cmd.type === "set_lang") {
+        const langNames: Record<ScheduleLang, string> = {
+          en: "English",
+          es: "Español",
+          fr: "Français",
+          hi: "हिन्दी",
+        };
+        setInitialScheduleLang(cmd.lang);
+        if (medications.length > 0 && step !== 3) {
+          goToStep(3);
+        }
+        setTimeout(() => {
+          triggerCopilotGuide(`lang-${cmd.lang}`, `Switching card to ${langNames[cmd.lang]}`);
+        }, 200);
+        return;
+      }
+
+      if (cmd.type === "open_qr") {
+        if (medications.length === 0) return;
+        if (step !== 3) goToStep(3);
+        setExpandQrSignal((n) => n + 1);
+        setTimeout(() => {
+          triggerCopilotGuide("btn-qr-handoff", "Opening QR Phone Handoff");
+        }, 250);
+        return;
+      }
+
+      if (cmd.type === "open_details") {
+        if (medications.length === 0) return;
+        if (step !== 2) goToStep(2);
+        setExpandedStep2Details(true);
+        setTimeout(() => {
+          triggerCopilotGuide("btn-step2-details", "Opening FDA & Pharmacist Details");
+        }, 250);
+      }
+    },
+    [medications.length, patientProfile, step, triggerCopilotGuide]
+  );
+
   const activeScenario = PATIENT_SCENARIOS.find((s) => s.id === activeScenarioId);
   const selectedAlert =
     result?.alerts.find((a) => a.id === selectedAlertId) ?? result?.alerts[0] ?? null;
@@ -601,9 +722,20 @@ export function ClearRxWorkspace() {
             </div>
           </button>
 
-          <VoiceHotlineButton variant="header" />
+          <VoiceHotlineButton
+            variant="header"
+            onVoiceCommand={handleVoiceCommand}
+            onCallStateChange={setIsVoiceCallActive}
+          />
         </div>
       </header>
+
+      <VoiceCopilotOverlay
+        isCallActive={isVoiceCallActive}
+        targetId={copilotTarget}
+        statusText={copilotStatus}
+        actionNonce={copilotNonce}
+      />
 
       {/* Calm 3-Step Guided Progress Bar */}
       <nav
@@ -646,6 +778,7 @@ export function ClearRxWorkspace() {
                 <React.Fragment key={item.id}>
                   <button
                     type="button"
+                    data-guide-target={`step-${item.id}`}
                     disabled={!canClick}
                     onClick={() => goToStep(item.id)}
                     className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-[12.5px] sm:text-[13px] font-semibold transition-all whitespace-nowrap border ${
@@ -784,6 +917,7 @@ export function ClearRxWorkspace() {
                         <button
                           key={id}
                           type="button"
+                          data-guide-target={`profile-${id}`}
                           onClick={() => handleSelectProfile(id)}
                           className={`min-h-[70px] flex flex-col items-center justify-center gap-1 rounded-2xl border p-2.5 transition-all cursor-pointer text-center ${
                             active
@@ -1057,6 +1191,7 @@ export function ClearRxWorkspace() {
               <div className="space-y-2 pt-1">
                 <button
                   type="button"
+                  data-guide-target="btn-check-meds"
                   disabled={medications.length === 0}
                   onClick={() => goToStep(2)}
                   className={`w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-45 disabled:cursor-not-allowed text-white px-6 py-2.5 text-[15px] font-semibold transition-all cursor-pointer shadow-sm ${
@@ -1468,6 +1603,7 @@ export function ClearRxWorkspace() {
                 <section className="clinical-card rounded-2xl overflow-hidden no-print">
                   <button
                     type="button"
+                    data-guide-target="btn-step2-details"
                     onClick={() => setExpandedStep2Details((v) => !v)}
                     className="w-full min-h-[48px] px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] transition-colors cursor-pointer"
                   >
@@ -1684,6 +1820,7 @@ export function ClearRxWorkspace() {
               result={result}
               initialLang={initialScheduleLang}
               onSwitchToCaregiver={() => goToStep(2)}
+              expandHandoffSignal={expandQrSignal}
             />
           </div>
         )}

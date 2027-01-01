@@ -157,6 +157,7 @@ export function PatientPictogramView({
     setLang(initialLang);
   }, [initialLang]);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<string | null>(null);
   const [activeSentence, setActiveSentence] = useState<string | null>(null);
   const [activeVoiceName, setActiveVoiceName] = useState<string | null>(null);
@@ -164,6 +165,9 @@ export function PatientPictogramView({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copiedHandoff, setCopiedHandoff] = useState(false);
   const [expandedHandoff, setExpandedHandoff] = useState(false);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const audioCacheRef = React.useRef<Map<string, { url: string; label: string }>>(new Map());
+  const abortRef = React.useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -176,6 +180,15 @@ export function PatientPictogramView({
     synth.addEventListener?.("voiceschanged", loadVoices);
     return () => {
       synth.removeEventListener?.("voiceschanged", loadVoices);
+      abortRef.current?.abort();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      for (const entry of audioCacheRef.current.values()) {
+        URL.revokeObjectURL(entry.url);
+      }
+      audioCacheRef.current.clear();
     };
   }, []);
 
@@ -266,29 +279,30 @@ export function PatientPictogramView({
   };
 
   const stopSpeech = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    setIsLoadingAudio(false);
     setIsSpeaking(false);
     setActiveSentence(null);
     setActiveVoiceName(null);
   };
 
-  const handleSpeak = () => {
+  const playBrowserSpeechFallback = (sentences: string[]) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setSpeechStatus("Your browser does not support audio read-aloud. Open this page in Chrome or Edge.");
-      return;
-    }
-
-    if (isSpeaking) {
-      stopSpeech();
-      setSpeechStatus(null);
+      setIsSpeaking(false);
+      setSpeechStatus("Audio read-aloud is unavailable in this browser.");
       return;
     }
 
     const synth = window.speechSynthesis;
-    const sentences = buildSpokenSentences();
-    setSpeechStatus(null);
     setIsSpeaking(true);
     synth.cancel();
 
@@ -347,6 +361,94 @@ export function PatientPictogramView({
     }, 80);
   };
 
+  const playAudioUrl = async (url: string, label: string, caption: string) => {
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    setActiveVoiceName(label);
+    setActiveSentence(caption);
+    setIsSpeaking(true);
+    setIsLoadingAudio(false);
+
+    audio.onended = () => {
+      if (audioRef.current !== audio) return;
+      audioRef.current = null;
+      setIsSpeaking(false);
+      setActiveSentence(null);
+      setActiveVoiceName(null);
+    };
+
+    audio.onerror = () => {
+      if (audioRef.current !== audio) return;
+      audioRef.current = null;
+      setIsSpeaking(false);
+      setActiveSentence(null);
+      setActiveVoiceName(null);
+    };
+
+    await audio.play();
+  };
+
+  const handleSpeak = async () => {
+    if (isSpeaking || isLoadingAudio) {
+      stopSpeech();
+      setSpeechStatus(null);
+      return;
+    }
+
+    const sentences = buildSpokenSentences();
+    const fullText = sentences.join(" ");
+    const cacheKey = `${lang}::${fullText}`;
+    setSpeechStatus(null);
+
+    // 1) Instant replay from client cache (0 API calls)
+    const cached = audioCacheRef.current.get(cacheKey);
+    if (cached) {
+      try {
+        await playAudioUrl(cached.url, cached.label, sentences[0] ?? t.guideTitle);
+        return;
+      } catch {
+        // fall through to fresh fetch / browser fallback
+      }
+    }
+
+    // 2) Server neural TTS (Fish Audio S3 Pro -> S2.1 Pro -> Groq Orpheus EN)
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setIsLoadingAudio(true);
+
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: fullText, lang }),
+        signal: ctrl.signal,
+      });
+
+      if (ctrl.signal.aborted) return;
+
+      if (res.ok) {
+        const providerLabel = res.headers.get("X-TTS-Provider") || "Neural Voice";
+        const blob = await res.blob();
+        if (ctrl.signal.aborted) return;
+        const url = URL.createObjectURL(blob);
+        audioCacheRef.current.set(cacheKey, { url, label: providerLabel });
+        await playAudioUrl(url, providerLabel, fullText);
+        return;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      // fall through cleanly to browser fallback
+    } finally {
+      if (abortRef.current === ctrl) {
+        abortRef.current = null;
+      }
+      setIsLoadingAudio(false);
+    }
+
+    // 3) Zero-crash fallback to upgraded browser speechSynthesis picker
+    playBrowserSpeechFallback(sentences);
+  };
+
   const slots: TimeSlot[] = ["morning", "midday", "evening", "bedtime"];
 
   return (
@@ -398,12 +500,17 @@ export function PatientPictogramView({
               type="button"
               onClick={handleSpeak}
               className={`col-span-2 sm:col-span-1 min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full px-4 sm:px-5 py-2 text-[13.5px] font-semibold transition-all cursor-pointer shadow-xs whitespace-nowrap ${
-                isSpeaking
+                isSpeaking || isLoadingAudio
                   ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
                   : "bg-[#0F766E] text-white hover:bg-[#115E59]"
               }`}
             >
-              {isSpeaking ? (
+              {isLoadingAudio ? (
+                <>
+                  <Volume2 className="h-4 w-4 shrink-0 animate-pulse" />
+                  Loading voice...
+                </>
+              ) : isSpeaking ? (
                 <>
                   <VolumeX className="h-4 w-4 shrink-0" />
                   {t.stop}
